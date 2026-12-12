@@ -320,6 +320,34 @@ export class Kasa {
         }
     }
     /**
+     * Şifreli kasa dosyasının baytları (kasa.sfx biçiminde)
+     * Aynı kasanın başka bir kopyasını (bilgisayardaki kasa.sfx) bu kasayla
+     * birleştirir. JSON: { added, updated, removed, kept, folders_added,
+     * folders_removed, empty, summary }. Kasa yazılmaz; çağıran kaydeder.
+     * @param {Uint8Array | number[]} bytes
+     * @returns {string}
+     */
+    merge(bytes) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.kasa_merge(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * Ana parolayla açar. PIN (4 rakam) ve USB anahtar dosyasının metni
      * yalnız kasa istiyorsa verilir.
      * @param {Uint8Array | number[]} bytes
@@ -496,7 +524,6 @@ export class Kasa {
         return ret !== 0;
     }
     /**
-     * Şifreli kasa dosyasının baytları (kasa.sfx biçiminde)
      * @returns {Uint8Array}
      */
     to_bytes() {

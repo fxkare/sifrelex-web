@@ -76,6 +76,7 @@ const IKON = {
   cop: 'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2',
   paylas: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13',
   ice: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M8 11l4 4 4-4M12 15V3',
+  birlestir: 'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9',
   zar: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01',
   yuz: 'M7 3H5a2 2 0 0 0-2 2v2M17 3h2a2 2 0 0 1 2 2v2M7 21H5a2 2 0 0 1-2-2v-2M17 21h2a2 2 0 0 0 2-2v-2M9 9v1M15 9v1M12 9v4h-1M9 16s1 1 3 1 3-1 3-1',
   bilgi: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M12 16v-4M12 8h.01',
@@ -420,7 +421,7 @@ async function iceAktar() {
   if (S.bayt && S.durum.kirli) {
     const devam = await sor(
       'Telefondaki değişiklikler silinecek',
-      'Bu telefonda yapılıp bilgisayara aktarılmamış değişiklikler var. Başka bir kasa dosyası açarsanız bunlar kaybolur. Önce Ayarlar › Dışa aktar ile kaydedebilirsiniz.',
+      'Bu telefonda yapılıp bilgisayara aktarılmamış değişiklikler var. Başka bir kasa dosyası açarsanız bunlar kaybolur.\n\nİki taraftaki değişiklikleri korumak için bunun yerine kasayı açıp Ayarlar › Bilgisayardaki kopyayla birleştir’i kullanın.',
       { evet: 'Yine de aç', tehlike: true },
     );
     if (!devam) return;
@@ -445,6 +446,26 @@ async function iceAktar() {
   S.durum = durum;
   bildir('Kasa dosyası bu telefona alındı.');
   kilitEkrani();
+}
+
+/** Bilgisayardaki kasa.sfx'i (aynı kasanın kopyası) bu telefondaki kasayla birleştirir */
+async function birlestir() {
+  if (!S.kasa) return;
+  const f = await dosyaSec();
+  if (!f) return;
+  if (f.size > 64 * 1024 * 1024) {
+    bilgiVer('Birleştirilemedi', 'Dosya bir kasa için fazla büyük.');
+    return;
+  }
+  const b = new Uint8Array(await f.arrayBuffer());
+  const s = await degistir((k) => JSON.parse(k.merge(b)), 'Birleştirilemedi');
+  if (!s) return;
+  const r = s.sonuc;
+  if (S.gorunum === 'ayarlar') ayarlar();
+  bilgiVer(
+    r.empty ? 'Kayıtlar zaten aynı' : 'Kasalar birleştirildi',
+    r.summary + (r.empty && !r.kept ? '' : '\n\nTelefondaki değişiklikleri bilgisayara da almak için Ayarlar › Dışa aktar’a dokunun; bilgisayarda ≡ menüsündeki “Başka bir kopyayla birleştir…” ile açın.'),
+  );
 }
 
 async function disaAktar() {
@@ -2299,7 +2320,14 @@ function ayarlar() {
     ),
     h('p', { class: 'grup-not', text: 'Kasa, bu süre boyunca dokunulmazsa ya da uygulama bu süre arka planda kalırsa kilitlenir. iOS panoyu uygulama arka plandayken temizletmez; süre dolduysa sifrelex’e döndüğünüzde temizlenir.' }),
     h('div', { class: 'grup-baslik', text: 'Kasa dosyası' }),
-    h('div', { class: 'grup' }, dugmeSatiri('paylas', 'Dışa aktar (bilgisayara)', disaAktar), dugmeSatiri('ice', 'Başka kasa dosyası aç', iceAktar)),
+    h(
+      'div',
+      { class: 'grup' },
+      dugmeSatiri('birlestir', 'Bilgisayardaki kopyayla birleştir', birlestir),
+      dugmeSatiri('paylas', 'Dışa aktar (bilgisayara)', disaAktar),
+      dugmeSatiri('ice', 'Başka kasa dosyası aç', iceAktar),
+    ),
+    h('p', { class: 'grup-not', text: 'Birleştirme iki taraftaki değişiklikleri korur; “Başka kasa dosyası aç” ise telefondaki kasanın yerine koyar.' }),
     h('p', { class: 'grup-not' }, bilgiler.map((b, i) => [i ? h('br') : null, b])),
     h('div', { class: 'grup-baslik', text: ' ' }),
     h('div', { class: 'grup' }, dugmeSatiri(null, 'Kasayı bu telefondan sil', sil, 'tehlikeli')),
@@ -2352,12 +2380,13 @@ function yardim(donus) {
       ),
       p('Dosya şifrelidir: ana parolanız (ve varsa PIN ile USB anahtarınız) olmadan açılamaz.'),
 
-      b('Telefondaki değişiklikleri bilgisayara aktarma'),
+      b('Bilgisayar ile telefonu eşitleme'),
+      p('Kasa iki tarafta da değiştiyse dosyayı üzerine yazmak yerine birleştirin; iki taraftaki değişiklikler de korunur.'),
       ol(
-        'Ayarlar › Dışa aktar’a dokunun ve “Dosyalar’a Kaydet” ile iCloud Drive’a kaydedin.',
-        h('span', {}, 'Bilgisayarda sifrelex kapalıyken bu dosyayı ', k('%APPDATA%\\sifrelex\\kasa.sfx'), ' dosyasının üzerine kopyalayın.'),
+        h('span', {}, 'Bilgisayardan telefona: ', k('kasa.sfx'), ' dosyasını iCloud Drive ya da OneDrive klasörüne kopyalayın. Telefonda kasayı açıp Ayarlar › Bilgisayardaki kopyayla birleştir’e dokunun ve dosyayı seçin.'),
+        'Telefondan bilgisayara: Ayarlar › Dışa aktar ile dosyayı iCloud Drive’a kaydedin. Bilgisayardaki sifrelex’te ≡ menüsünden “Başka bir kopyayla birleştir…”i seçip bu dosyayı açın.',
       ),
-      p('İki tarafta aynı anda değişiklik yapmayın: en son kopyalanan dosya diğerinin üzerine yazar. Telefonda aktarılmamış değişiklik varsa listenin üstünde uyarı çıkar.'),
+      p('Her kayıtta en son yapılan değişiklik geçerli olur. Aynı kayıt iki tarafta da değiştiyse eski sürümdeki farklı parola kaydın parola geçmişine eklenir. Kalıcı olarak silinen kayıt öbür taraftan geri gelmez. Yalnız aynı kasanın kopyaları birleşir: dosya bu kasanın anahtarıyla açılır, ayrıca parola sorulmaz. Telefonda aktarılmamış değişiklik varsa listenin üstünde uyarı çıkar.'),
 
       b('Kayıt türleri, klasörler ve çöp kutusu'),
       ul(
