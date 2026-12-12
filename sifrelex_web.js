@@ -103,6 +103,103 @@ export class Kasa {
         wasm.__wbg_kasa_free(ptr, 0);
     }
     /**
+     * Kayda dosya ekler, ekin kimliğini döndürür. Kasayı bu cihaza yazmak
+     * arayüzün işi (`to_bytes`).
+     * @param {string} entry_id
+     * @param {string} name
+     * @param {Uint8Array | number[]} data
+     * @returns {string}
+     */
+    add_attachment(entry_id, name, data) {
+        let deferred5_0;
+        let deferred5_1;
+        try {
+            let ptr0, len0, ptr1, len1, ptr2, len2;
+            try {
+                ptr0 = passStringToWasm0(entry_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray8ToWasm0(data, wasm.__wbindgen_malloc);
+                len2 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+                if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            const ret = wasm.kasa_add_attachment(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+            var ptr4 = ret[0];
+            var len4 = ret[1];
+            if (ret[3]) {
+                ptr4 = 0; len4 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred5_0 = ptr4;
+            deferred5_1 = len4;
+            return getStringFromWasm0(ptr4, len4);
+        } finally {
+            wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+        }
+    }
+    /**
+     * Yeni klasör; kasadaki yazılışını döndürür
+     * @param {string} name
+     * @returns {string}
+     */
+    add_folder(name) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.kasa_add_folder(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * Ekin içeriği
+     * @param {string} id
+     * @returns {Uint8Array | undefined}
+     */
+    attachment(id) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.kasa_attachment(this.__wbg_ptr, ptr0, len0);
+        let v2;
+        if (ret[0] !== 0) {
+            v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v2;
+    }
+    /**
+     * Eklerin kullandığı yer ve sınırlar: JSON `{used, max, total_max}`
+     * @returns {string}
+     */
+    attachment_limits() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.kasa_attachment_limits(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * @returns {number}
      */
     count() {
@@ -124,6 +221,25 @@ export class Kasa {
         return Kasa.__wrap(ret[0]);
     }
     /**
+     * Klasörü siler; kayıtlar klasörsüz kalır. Klasörsüz kalan kayıt sayısı.
+     * @param {string} name
+     * @returns {number}
+     */
+    delete_folder(name) {
+        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.kasa_delete_folder(this.__wbg_ptr, ptr0, len0);
+        return ret >>> 0;
+    }
+    /**
+     * Çöp kutusunu boşaltır; silinen kayıt sayısı
+     * @returns {number}
+     */
+    empty_trash() {
+        const ret = wasm.kasa_empty_trash(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
      * Tek kaydın bütün alanları (JSON); yoksa `undefined`
      * @param {string} id
      * @returns {string | undefined}
@@ -140,6 +256,22 @@ export class Kasa {
         return v2;
     }
     /**
+     * Klasör adları (JSON dizi, alfabetik)
+     * @returns {string}
+     */
+    folders() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.kasa_folders(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * @returns {boolean}
      */
     has_pin() {
@@ -154,7 +286,25 @@ export class Kasa {
         return ret !== 0;
     }
     /**
-     * Liste görünümü için kayıtlar (JSON dizi); parola ve not içermez
+     * Kasa sağlığı raporu (JSON): `{score, checked, issues: [{code, title,
+     * advice, count}], items: {kimlik: [{code, detail}]}}`
+     * @returns {string}
+     */
+    health() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.kasa_health(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Liste görünümü için kayıtlar (JSON dizi, çöp kutusundakiler dahil);
+     * sır içermez
      * @returns {string}
      */
     list() {
@@ -232,6 +382,27 @@ export class Kasa {
         return Kasa.__wrap(ret[0]);
     }
     /**
+     * @param {string} entry_id
+     * @param {string} id
+     * @returns {boolean}
+     */
+    remove_attachment(entry_id, id) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(entry_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.kasa_remove_attachment(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        return ret !== 0;
+    }
+    /**
+     * Kaydı kalıcı olarak siler
      * @param {string} id
      * @returns {boolean}
      */
@@ -239,6 +410,51 @@ export class Kasa {
         const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.kasa_remove(this.__wbg_ptr, ptr0, len0);
+        return ret !== 0;
+    }
+    /**
+     * @param {string} old
+     * @param {string} _new
+     * @returns {string}
+     */
+    rename_folder(old, _new) {
+        let deferred4_0;
+        let deferred4_1;
+        try {
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passStringToWasm0(old, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passStringToWasm0(_new, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            const ret = wasm.kasa_rename_folder(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+            var ptr3 = ret[0];
+            var len3 = ret[1];
+            if (ret[3]) {
+                ptr3 = 0; len3 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred4_0 = ptr3;
+            deferred4_1 = len3;
+            return getStringFromWasm0(ptr3, len3);
+        } finally {
+            wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+        }
+    }
+    /**
+     * Kaydı çöp kutusundan geri alır
+     * @param {string} id
+     * @returns {boolean}
+     */
+    restore(id) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.kasa_restore(this.__wbg_ptr, ptr0, len0);
         return ret !== 0;
     }
     /**
@@ -268,6 +484,18 @@ export class Kasa {
         }
     }
     /**
+     * @param {string} id
+     * @param {boolean} on
+     * @returns {boolean}
+     */
+    set_favorite(id, on) {
+        const val2 = +on;
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.kasa_set_favorite(this.__wbg_ptr, ptr0, len0, val2);
+        return ret !== 0;
+    }
+    /**
      * Şifreli kasa dosyasının baytları (kasa.sfx biçiminde)
      * @returns {Uint8Array}
      */
@@ -279,6 +507,34 @@ export class Kasa {
         var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
         return v1;
+    }
+    /**
+     * Kaydın o anki doğrulama kodu: JSON `{code, grouped, left, period}`;
+     * anahtar kullanılamıyorsa `{error}`, anahtar yoksa `undefined`
+     * @param {string} id
+     * @returns {string | undefined}
+     */
+    totp_now(id) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.kasa_totp_now(this.__wbg_ptr, ptr0, len0);
+        let v2;
+        if (ret[0] !== 0) {
+            v2 = getStringFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v2;
+    }
+    /**
+     * Kaydı çöp kutusuna atar
+     * @param {string} id
+     * @returns {boolean}
+     */
+    trash(id) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.kasa_trash(this.__wbg_ptr, ptr0, len0);
+        return ret !== 0;
     }
     /**
      * Face ID için kasa anahtarını passkey'in PRF çıktısıyla sarar
@@ -298,6 +554,23 @@ export class Kasa {
     }
 }
 if (Symbol.dispose) Kasa.prototype[Symbol.dispose] = Kasa.prototype.free;
+
+/**
+ * Kart numarasından kuruluş adı (Visa, Mastercard, Troy …)
+ * @param {string} number
+ * @returns {string | undefined}
+ */
+export function card_brand(number) {
+    const ptr0 = passStringToWasm0(number, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.card_brand(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
+}
 
 /**
  * "30 saniye", "2 dakika" gibi
@@ -334,6 +607,34 @@ export function fold(s) {
         return getStringFromWasm0(ret[0], ret[1]);
     } finally {
         wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Kelime parolası üretir (Türkçe kelimeler)
+ * @param {number} words
+ * @param {string} separator
+ * @param {boolean} capitalize
+ * @param {boolean} number
+ * @param {boolean} turkish
+ * @returns {string}
+ */
+export function generate_passphrase(words, separator, capitalize, number, turkish) {
+    let deferred6_0;
+    let deferred6_1;
+    try {
+        const val2 = +words;
+        const val3 = +capitalize;
+        const val4 = +number;
+        const val5 = +turkish;
+        const ptr0 = passStringToWasm0(separator, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.generate_passphrase(val2, ptr0, len0, val3, val4, val5);
+        deferred6_0 = ret[0];
+        deferred6_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
     }
 }
 
@@ -401,6 +702,106 @@ export function needs(bytes) {
 }
 
 /**
+ * Üretilecek kelime parolasının gücü: JSON `{bits, level, label}`
+ * @param {number} words
+ * @param {string} separator
+ * @param {boolean} capitalize
+ * @param {boolean} number
+ * @param {boolean} turkish
+ * @returns {string}
+ */
+export function passphrase_info(words, separator, capitalize, number, turkish) {
+    let deferred6_0;
+    let deferred6_1;
+    try {
+        const val2 = +words;
+        const val3 = +capitalize;
+        const val4 = +number;
+        const val5 = +turkish;
+        const ptr0 = passStringToWasm0(separator, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.passphrase_info(val2, ptr0, len0, val3, val4, val5);
+        deferred6_0 = ret[0];
+        deferred6_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
+    }
+}
+
+/**
+ * Üretilecek parolanın gücü (seçeneklere göre): JSON `{bits, level, label}`
+ * @param {number} length
+ * @param {boolean} upper
+ * @param {boolean} lower
+ * @param {boolean} digits
+ * @param {boolean} symbols
+ * @param {boolean} avoid_ambiguous
+ * @returns {string}
+ */
+export function password_info(length, upper, lower, digits, symbols, avoid_ambiguous) {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.password_info(length, upper, lower, digits, symbols, avoid_ambiguous);
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
+ * Fotoğraftaki doğrulama QR kodunu okur. `luma`: gri tonlu pikseller
+ * (satır satır, piksel başına bir bayt). İçindeki otpauth:// bağlantısını döndürür.
+ * @param {number} width
+ * @param {number} height
+ * @param {Uint8Array | number[]} luma
+ * @returns {string}
+ */
+export function qr_find_totp(width, height, luma) {
+    let deferred5_0;
+    let deferred5_1;
+    try {
+        const val2 = +width;
+        const val3 = +height;
+        const ptr0 = passArray8ToWasm0(luma, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.qr_find_totp(val2, val3, ptr0, len0);
+        var ptr4 = ret[0];
+        var len4 = ret[1];
+        if (ret[3]) {
+            ptr4 = 0; len4 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred5_0 = ptr4;
+        deferred5_1 = len4;
+        return getStringFromWasm0(ptr4, len4);
+    } finally {
+        wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
+ * Bayt sayısının okunur hâli ("1,2 MB")
+ * @param {number} bytes
+ * @returns {string}
+ */
+export function size_text(bytes) {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.size_text(bytes);
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
  * Parolanın kaba güç tahmini: JSON `{bits, level (0..=4), label}`
  * @param {string} pw
  * @returns {string}
@@ -412,6 +813,26 @@ export function strength(pw) {
         const ptr0 = passStringToWasm0(pw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.strength(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Doğrulama anahtarını denetler: JSON `{ok, error, issuer, account}`
+ * @param {string} text
+ * @returns {string}
+ */
+export function totp_check(text) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.totp_check(ptr0, len0);
         deferred2_0 = ret[0];
         deferred2_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);

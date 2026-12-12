@@ -13,6 +13,8 @@ const VARSAYILAN = {
   pano_sn: 30,
   karistir: true,
   uretec: { uzunluk: 20, buyuk: true, kucuk: true, rakam: true, simge: true, benzer: true },
+  kelime: { sayi: 5, ayrac: '-', buyuk: true, rakam: true, turkce: false },
+  uretec_kip: 'karakter',
 };
 const FACE_ID_ADI = 'Face ID';
 
@@ -27,6 +29,11 @@ const S = {
   deneme: '', // PIN deneme sayacı (JSON)
   ayar: structuredClone(VARSAYILAN),
   liste: [],
+  klasorler: [],
+  /** Kasa sağlığı raporu: { score, checked, issues: [{code, title, advice, count}], items: { id: [{code, detail}] } } */
+  saglik: null,
+  /** Liste süzgeci: { t: 'hepsi' | 'favori' | 'tur' (k) | 'klasor' (ad, anahtar) | 'klasorsuz' | 'cop' } */
+  suzgec: { t: 'hepsi' },
   sorgu: '',
   gorunum: '',
   sonHareket: Date.now(),
@@ -69,19 +76,31 @@ const IKON = {
   cop: 'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2',
   paylas: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13',
   ice: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M8 11l4 4 4-4M12 15V3',
-  zar: 'M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15',
+  zar: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01',
   yuz: 'M7 3H5a2 2 0 0 0-2 2v2M17 3h2a2 2 0 0 1 2 2v2M7 21H5a2 2 0 0 1-2-2v-2M17 21h2a2 2 0 0 0 2-2v-2M9 9v1M15 9v1M12 9v4h-1M9 16s1 1 3 1 3-1 3-1',
   bilgi: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M12 16v-4M12 8h.01',
   anahtar: 'M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4',
   sil: 'M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM18 9l-6 6M12 9l6 6',
   uyari: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01',
   yenile: 'M1 4v6h6M3.51 15a9 9 0 1 0 2.13-9.36L1 10',
+  kuresel: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z',
+  not: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8',
+  kart: 'M3 4h18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM1 10h22M5 15h4',
+  kimlik: 'M3 4h18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5 16s1-2 3-2 3 2 3 2M14 9h5M14 13h5',
+  klasor: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z',
+  yildiz: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
+  eksi: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M8 12h8',
+  saat: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M12 6v6l4 2',
+  ek: 'M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48',
+  nabiz: 'M22 12h-4l-3 9L9 3l-3 9H2',
+  qr: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM6.5 6.5h.01M17.5 6.5h.01M6.5 17.5h.01',
 };
 
-function ikon(ad) {
+/** Çizgi simge; `dolu` ise içi de boyanır (dolu yıldız) */
+function ikon(ad, dolu) {
   const NS = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(NS, 'svg');
-  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: dolu ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
   const p = document.createElementNS(NS, 'path');
   p.setAttribute('d', IKON[ad]);
   s.append(p);
@@ -120,13 +139,21 @@ function bildir(metin) {
 /** Açık onay penceresini "Vazgeç" sayarak kapatır (kilitlenirken) */
 let soruyuKapat = null;
 
-/** Onay penceresi; `hayir: null` tek düğmeli bilgi penceresi yapar */
-function sor(baslik, metin, { evet = 'Tamam', hayir = 'Vazgeç', tehlike = false } = {}) {
+/** Onay penceresi; `hayir: null` tek düğmeli bilgi penceresi yapar.
+ *  `girdi: { deger, yer }` verilirse metin kutusu çıkar ve onaylanınca
+ *  yazılan metin döner (vazgeçilirse false). */
+function sor(baslik, metin, { evet = 'Tamam', hayir = 'Vazgeç', tehlike = false, girdi = null } = {}) {
   const d = document.getElementById('soru');
   const e = document.getElementById('soru-evet');
   const y = document.getElementById('soru-hayir');
+  const g = document.getElementById('soru-girdi');
   document.getElementById('soru-baslik').textContent = baslik;
-  document.getElementById('soru-metin').textContent = metin;
+  const m = document.getElementById('soru-metin');
+  m.textContent = metin;
+  m.hidden = !metin;
+  g.hidden = !girdi;
+  g.value = girdi?.deger || '';
+  g.placeholder = girdi?.yer || '';
   e.textContent = evet;
   e.className = 'dugme' + (tehlike ? ' tehlike' : '');
   y.textContent = hayir || '';
@@ -141,13 +168,23 @@ function sor(baslik, metin, { evet = 'Tamam', hayir = 'Vazgeç', tehlike = false
       sonuc(v);
     };
     soruyuKapat = bitir;
-    e.onclick = () => bitir(true);
+    e.onclick = () => bitir(girdi ? g.value : true);
     y.onclick = () => bitir(false);
+    g.onkeydown = (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        bitir(g.value);
+      }
+    };
     d.oncancel = (ev) => {
       ev.preventDefault();
       bitir(false);
     };
     d.showModal();
+    if (girdi) {
+      g.focus();
+      g.select();
+    }
   });
 }
 
@@ -350,6 +387,9 @@ function kasayiKapat() {
     S.kasa = null;
   }
   S.liste = [];
+  S.klasorler = [];
+  S.saglik = null;
+  S.suzgec = { t: 'hepsi' };
   S.sorgu = '';
 }
 
@@ -362,9 +402,9 @@ function kilitle(neden) {
 
 // ----------------------------------------------------------------- dosyalar
 
-function dosyaSec() {
+function dosyaSec(accept) {
   return new Promise((tamam) => {
-    const g = h('input', { type: 'file', hidden: true });
+    const g = h('input', { type: 'file', hidden: true, accept });
     const bitir = (f) => {
       g.remove();
       tamam(f);
@@ -595,12 +635,24 @@ function acildi(kasa) {
 
 function listeyiYenile() {
   S.liste = JSON.parse(S.kasa.list()).sort((a, b) => a.title.localeCompare(b.title, 'tr', { sensitivity: 'base' }));
+  for (const r of S.liste) r.klasorAnahtari = r.folder.trim() ? sx.fold(r.folder.trim()) : '';
+  S.klasorler = JSON.parse(S.kasa.folders());
+  S.saglik = JSON.parse(S.kasa.health());
+  // Seçili klasör silindiyse ya da adı değiştiyse tüm kayıtlara dönülür
+  if (S.suzgec.t === 'klasor' && !S.klasorler.some((k) => sx.fold(k) === S.suzgec.anahtar)) S.suzgec = { t: 'hepsi' };
 }
 
 function kayit(id) {
   const j = S.kasa?.entry(id);
   return j ? JSON.parse(j) : null;
 }
+
+/** Kaydın kasa sağlığı bulguları: [{ code, detail }] */
+const sorunlar = (id) => S.saglik?.items[id] || [];
+const sorunTuru = (code) => S.saglik?.issues.find((i) => i.code === code);
+const SORUN_KISA = { reused: 'Aynı parola', weak: 'Zayıf', insecure: 'http://', expired: 'Süresi dolmuş', old: 'Eski' };
+/** Sağlık görünümünde sıralama: en önemli sorun önce */
+const sorunSirasi = (id) => Math.min(...sorunlar(id).map((b) => S.saglik.issues.findIndex((i) => i.code === b.code)));
 
 // ----------------------------------------------------------------- ekranlar
 
@@ -951,6 +1003,67 @@ function kirliSerit() {
   );
 }
 
+const TURLER = {
+  login: { ad: 'Giriş', cogul: 'Girişler', ikon: 'kuresel', aciklama: 'Kullanıcı adı, parola ve web adresi' },
+  note: { ad: 'Güvenli not', cogul: 'Güvenli notlar', ikon: 'not', aciklama: 'Şifreli saklanan serbest metin' },
+  card: { ad: 'Kart', cogul: 'Kartlar', ikon: 'kart', aciklama: 'Banka ya da kredi kartı' },
+  identity: { ad: 'Kimlik', cogul: 'Kimlikler', ikon: 'kimlik', aciklama: 'Ad soyad, T.C. kimlik no, adres…' },
+};
+
+const klasorSuzgeci = (ad) => ({ t: 'klasor', ad, anahtar: sx.fold(ad.trim()) });
+const ayniSuzgec = (a, b) => a.t === b.t && a.k === b.k && a.ad === b.ad;
+
+/** Satır (liste özeti) süzgece uyuyor mu? Çöp kutusu yalnız silinenleri, diğerleri yalnız yerindekileri gösterir. */
+function suzgecUyar(r, f = S.suzgec) {
+  if (f.t === 'cop') return r.deleted > 0;
+  if (r.deleted > 0) return false;
+  switch (f.t) {
+    case 'favori':
+      return r.favorite;
+    case 'tur':
+      return r.kind === f.k;
+    case 'klasor':
+      return r.klasorAnahtari === f.anahtar;
+    case 'klasorsuz':
+      return !r.klasorAnahtari;
+    case 'saglik':
+      return sorunlar(r.id).length > 0;
+    default:
+      return true;
+  }
+}
+
+function suzgecAdi(f = S.suzgec) {
+  if (f.t === 'tur') return TURLER[f.k].cogul;
+  if (f.t === 'klasor') return f.ad;
+  return { favori: 'Favoriler', klasorsuz: 'Klasörsüz', cop: 'Çöp kutusu', saglik: 'Kasa sağlığı' }[f.t] || 'Kayıtlar';
+}
+
+/** Kasada değişiklik yapar, bu cihaza yazar ve listeyi yeniler. Başarısızsa
+ *  hatayı gösterip `null`, başarılıysa `{ sonuc }` döndürür. */
+async function degistir(is, hataBasligi = 'Kaydedilemedi') {
+  if (!S.kasa) return null;
+  try {
+    const sonuc = is(S.kasa);
+    await kalici();
+    listeyiYenile();
+    return { sonuc };
+  } catch (x) {
+    bilgiVer(hataBasligi, x.message);
+    return null;
+  }
+}
+
+function kayitSimgesi(r, buyuk) {
+  const tur = r.kind || 'login';
+  if (tur === 'login') return avatar(r.title, buyuk);
+  return h('div', { class: `avatar tur-${tur}` + (buyuk ? ' buyuk' : ''), 'aria-hidden': 'true' }, ikon(TURLER[tur].ikon));
+}
+
+function turSimgesi(tur) {
+  return h('div', { class: `avatar tur-${tur}`, 'aria-hidden': 'true' }, ikon(TURLER[tur].ikon));
+}
+
 function liste() {
   const arama = h('input', {
     type: 'search',
@@ -969,20 +1082,161 @@ function liste() {
     S.sorgu = arama.value;
     ciz();
   });
+  const cipler = suzgecCubugu();
+  const yerinde = S.liste.filter((r) => !r.deleted).length;
+  const copte = S.liste.length - yerinde;
   goster(
     'liste',
     cubuk({
       sol: cubukDugme(ikon('kilit'), () => kilitle(), { etiket: 'Kilitle' }),
-      sag: [cubukDugme(ikon('ayar'), ayarlar, { etiket: 'Ayarlar' }), cubukDugme(ikon('arti'), () => duzenle(null), { etiket: 'Yeni kayıt' })],
+      sag: [
+        cubukDugme(ikon('ayar'), ayarlar, { etiket: 'Ayarlar' }),
+        cubukDugme(ikon('zar'), uretici, { etiket: 'Parola üretici' }),
+        cubukDugme(ikon('arti'), yeniKayit, { etiket: 'Yeni kayıt' }),
+      ],
     }),
-    h('h1', { class: 'buyuk', text: 'Kayıtlar' }),
+    h('h1', { class: 'buyuk', text: suzgecAdi() }),
     guncellemeSeridi(),
     kirliSerit(),
-    h('div', { class: 'arama' }, h('label', {}, ikon('ara'), arama)),
+    h('div', { class: 'arama' }, h('label', {}, ikon('ara'), arama), cipler),
+    suzgecAraclari(copte),
     kap,
-    h('p', { class: 'alt-yazi', text: `${S.liste.length} kayıt` }),
+    h('p', { class: 'alt-yazi', text: `${yerinde} kayıt` + (copte ? ` · çöp kutusunda ${copte}` : '') }),
   );
   ciz();
+  cipler.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+
+/** Aramanın altındaki yatay süzgeç çipleri */
+function suzgecCubugu() {
+  const cip = (f, yazi, ik) =>
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'cip',
+        'aria-pressed': String(ayniSuzgec(f, S.suzgec)),
+        onclick: () => {
+          S.suzgec = f;
+          liste();
+        },
+      },
+      ik ? ikon(ik, f.t === 'favori') : null,
+      yazi,
+    );
+  const copte = S.liste.some((r) => r.deleted);
+  const sorunlu = Object.keys(S.saglik?.items || {}).length;
+  return h(
+    'div',
+    { class: 'cipler', role: 'toolbar', 'aria-label': 'Süzgeç' },
+    cip({ t: 'hepsi' }, 'Tümü'),
+    cip({ t: 'favori' }, 'Favoriler', 'yildiz'),
+    cip({ t: 'saglik' }, ['Sağlık', sorunlu ? h('span', { class: 'rozet', text: String(sorunlu) }) : null], 'nabiz'),
+    Object.entries(TURLER).map(([k, t]) => cip({ t: 'tur', k }, t.cogul, t.ikon)),
+    S.klasorler.map((ad) => cip(klasorSuzgeci(ad), ad, 'klasor')),
+    S.klasorler.length ? cip({ t: 'klasorsuz' }, 'Klasörsüz') : null,
+    copte || S.suzgec.t === 'cop' ? cip({ t: 'cop' }, 'Çöp kutusu', 'cop') : null,
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'cip ekle',
+        onclick: async () => {
+          const ad = await klasorEkle();
+          if (ad != null) {
+            S.suzgec = klasorSuzgeci(ad);
+            liste();
+          }
+        },
+      },
+      ikon('arti'),
+      'Klasör',
+    ),
+  );
+}
+
+/** Klasör ya da çöp kutusu açıkken başlığın altındaki işlemler */
+function suzgecAraclari(copte) {
+  const f = S.suzgec;
+  const dugme = (ik, yazi, tik, tehlike) => h('button', { type: 'button', class: 'metin-dugme' + (tehlike ? ' tehlike' : ''), onclick: tik }, ikon(ik), yazi);
+  if (f.t === 'klasor') {
+    return h('div', { class: 'araclar' }, dugme('kalem', 'Yeniden adlandır', () => klasoruAdlandir(f.ad)), dugme('cop', 'Klasörü sil', () => klasoruSil(f.ad), true));
+  }
+  if (f.t === 'saglik') return saglikOzeti();
+  if (f.t === 'cop') {
+    return [
+      h('p', { class: 'grup-not ust', text: 'Çöp kutusundaki kayıtlar aramada ve kopyalamada kullanılmaz. Geri yüklemek için kayda dokunun.' }),
+      copte ? h('div', { class: 'araclar' }, dugme('cop', 'Çöp kutusunu boşalt', copuBosalt, true)) : null,
+    ];
+  }
+  return null;
+}
+
+/** Sağlık görünümünün üstündeki puan ve sorun özeti */
+function saglikOzeti() {
+  const r = S.saglik;
+  if (!r) return null;
+  const renk = r.score >= 90 ? 'iyi' : r.score >= 60 ? 'orta' : 'kotu';
+  const sorunlu = r.issues.filter((i) => i.count);
+  return [
+    h(
+      'div',
+      { class: 'grup saglik-ozet' },
+      h('div', { class: 'satir' }, h('div', { class: `puan ${renk}`, text: String(r.score) }), h('div', { class: 'govde' }, h('div', { class: 'deger', text: '/ 100 sağlık puanı' }), h('div', { class: 'alt', text: `${r.checked} kayıt denetlendi` }))),
+      sorunlu.length
+        ? sorunlu.map((i) => h('div', { class: 'satir sorun' }, ikon('uyari'), h('div', { class: 'govde' }, h('div', { class: 'deger', text: `${i.title}: ${i.count}` }), h('div', { class: 'aciklama', text: i.advice }))))
+        : h('div', { class: 'satir' }, h('div', { class: 'govde iyi', text: 'Sorun bulunmadı.' })),
+    ),
+    h('p', { class: 'grup-not', text: 'Denetim bu telefonda yapılır; parolalar hiçbir yere gönderilmez. Düzeltmek için kayda dokunun.' }),
+  ];
+}
+
+async function klasorEkle() {
+  const ad = await sor('Yeni klasör', 'Kayıtlarınızı gruplamak için bir ad verin.', { evet: 'Ekle', girdi: { yer: 'ör. Banka' } });
+  if (!ad) return null;
+  const r = await degistir((k) => k.add_folder(ad), 'Klasör eklenemedi');
+  if (!r) return null;
+  bildir(`“${r.sonuc}” klasörü eklendi.`);
+  return r.sonuc;
+}
+
+async function klasoruAdlandir(ad) {
+  const yeni = await sor('Klasörü yeniden adlandır', `“${ad}” klasörünün yeni adı:`, { evet: 'Kaydet', girdi: { deger: ad } });
+  if (!yeni) return;
+  const r = await degistir((k) => k.rename_folder(ad, yeni), 'Yeniden adlandırılamadı');
+  if (!r) return;
+  S.suzgec = klasorSuzgeci(r.sonuc);
+  liste();
+  bildir('Klasör yeniden adlandırıldı.');
+}
+
+async function klasoruSil(ad) {
+  if (!(await sor(`“${ad}” klasörü silinsin mi?`, 'İçindeki kayıtlar silinmez, klasörsüz kalır.', { evet: 'Sil', tehlike: true }))) return;
+  const r = await degistir((k) => k.delete_folder(ad));
+  if (!r) return;
+  S.suzgec = { t: 'hepsi' };
+  liste();
+  bildir(r.sonuc ? `Klasör silindi; ${r.sonuc} kayıt klasörsüz kaldı.` : 'Klasör silindi.');
+}
+
+async function copuBosalt() {
+  const n = S.liste.filter((r) => r.deleted).length;
+  if (!(await sor('Çöp kutusu boşaltılsın mı?', `${n} kayıt kalıcı olarak silinecek. Bu işlem geri alınamaz.`, { evet: 'Boşalt', tehlike: true }))) return;
+  const r = await degistir((k) => k.empty_trash());
+  if (!r) return;
+  liste();
+  bildir('Çöp kutusu boşaltıldı.');
+}
+
+function bosYazisi() {
+  const f = S.suzgec;
+  if (f.t === 'cop') return 'Çöp kutusu boş.';
+  if (f.t === 'saglik') return S.saglik?.checked ? 'Düzeltilecek bir şey yok.' : 'Denetlenecek parola ya da kart yok.';
+  if (f.t === 'favori') return 'Favori kayıt yok. Bir kaydı açıp yıldıza dokunarak favorilere ekleyin.';
+  if (f.t === 'klasor') return 'Bu klasörde kayıt yok. Kaydı düzenlerken klasör seçerek taşıyabilirsiniz.';
+  if (f.t === 'klasorsuz') return 'Klasörsüz kayıt yok.';
+  if (f.t === 'tur') return `Henüz ${TURLER[f.k].ad.toLocaleLowerCase('tr')} kaydı yok.`;
+  return 'Bütün kayıtlar çöp kutusunda.';
 }
 
 function listeIcerigi() {
@@ -991,36 +1245,75 @@ function listeIcerigi() {
       'div',
       { class: 'bos' },
       h('p', { text: 'Henüz kayıt yok.' }),
-      h('button', { type: 'button', class: 'dugme ikincil', onclick: () => duzenle(null) }, ikon('arti'), 'İlk kaydı ekle'),
+      h('button', { type: 'button', class: 'dugme ikincil', onclick: yeniKayit }, ikon('arti'), 'İlk kaydı ekle'),
     );
   }
   const kelimeler = sx.fold(S.sorgu).split(/\s+/).filter(Boolean);
-  const satirlar = S.liste.filter((r) => kelimeler.every((k) => r.key.includes(k)));
-  if (!satirlar.length) return h('p', { class: 'bos', text: `“${S.sorgu.trim()}” için sonuç yok.` });
-  return h('div', { class: 'grup' }, satirlar.map(listeSatiri));
+  const bulunan = (r) => kelimeler.every((k) => r.key.includes(k));
+  const satirlar = S.liste.filter((r) => suzgecUyar(r) && bulunan(r));
+  if (S.suzgec.t === 'saglik') satirlar.sort((a, b) => sorunSirasi(a.id) - sorunSirasi(b.id));
+  if (satirlar.length) return h('div', { class: 'grup' }, satirlar.map(listeSatiri));
+  if (!kelimeler.length) return h('p', { class: 'bos', text: bosYazisi() });
+  const baskaYerde = S.suzgec.t !== 'hepsi' && S.liste.some((r) => !r.deleted && bulunan(r));
+  return h(
+    'div',
+    { class: 'bos' },
+    h('p', { text: `“${S.sorgu.trim()}” için ${S.suzgec.t === 'hepsi' ? '' : 'bu görünümde '}sonuç yok.` }),
+    baskaYerde
+      ? h(
+          'button',
+          {
+            type: 'button',
+            class: 'dugme ikincil',
+            onclick: () => {
+              S.suzgec = { t: 'hepsi' };
+              liste();
+            },
+          },
+          ikon('ara'),
+          'Tüm kayıtlarda ara',
+        )
+      : null,
+  );
 }
 
 function listeSatiri(r) {
   const ac = () => ayrinti(r.id);
-  return h(
-    'div',
-    { class: 'satir avatarli dokun', role: 'button', tabindex: '0', onclick: ac, onkeydown: (e) => e.key === 'Enter' && ac() },
-    avatar(r.title),
-    h('div', { class: 'govde' }, h('div', { class: 'deger tek', text: r.title }), h('div', { class: 'alt', text: r.username || r.host || ' ' })),
+  const kopyaIkonu = (etiket, tik) =>
     h(
       'button',
       {
         type: 'button',
         class: 'ikon-dugme',
-        'aria-label': `${r.title} parolasını kopyala`,
-        title: 'Parolayı kopyala',
+        'aria-label': `${r.title}: ${etiket}`,
+        title: etiket,
         onclick: (e) => {
           e.stopPropagation();
-          parolayiKopyala(r.id);
+          tik();
         },
       },
       ikon('kopyala'),
-    ),
+    );
+  let sag = h('span', { class: 'ok' }, ikon('ileri'));
+  if (!r.deleted && r.kind === 'login') sag = kopyaIkonu('Parolayı kopyala', () => parolayiKopyala(r.id));
+  else if (!r.deleted && r.kind === 'card') sag = kopyaIkonu('Kart numarasını kopyala', () => kartNoKopyala(r.id));
+  const kodDugmesi = !r.deleted && r.totp ? kopyaIkonu('Doğrulama kodunu kopyala', () => kodKopyala(r.id)) : null;
+  kodDugmesi?.replaceChildren(ikon('saat'));
+  const yildiz = r.favorite ? ikon('yildiz', true) : null;
+  yildiz?.classList.add('yildiz');
+  const bulgular = sorunlar(r.id);
+  const saglikta = S.suzgec.t === 'saglik';
+  const uyari = bulgular.length && !saglikta ? ikon('uyari') : null;
+  uyari?.classList.add('uyari-ikon');
+  // Başlık kendiliğinden konmuşsa (ör. "Visa •••• 1234") alt satırda yinelenmez
+  const altYazi = saglikta && bulgular.length ? bulgular.map((b) => SORUN_KISA[b.code] || b.code).join(' · ') : [r.sub, r.host].find((x) => x && x !== r.title) || TURLER[r.kind]?.ad || ' ';
+  return h(
+    'div',
+    { class: 'satir avatarli dokun', role: 'button', tabindex: '0', onclick: ac, onkeydown: (e) => e.key === 'Enter' && ac() },
+    kayitSimgesi(r),
+    h('div', { class: 'govde' }, h('div', { class: 'deger tek' }, r.title, yildiz, uyari), h('div', { class: 'alt' + (saglikta ? ' uyari-yazi' : ''), text: altYazi })),
+    kodDugmesi,
+    sag,
   );
 }
 
@@ -1028,6 +1321,43 @@ function parolayiKopyala(id) {
   const e = kayit(id);
   if (!e?.password) return bildir('Bu kayıtta parola yok.');
   kopyala(e.password, 'Parola');
+}
+
+function kodKopyala(id) {
+  const j = S.kasa?.totp_now(id);
+  const r = j ? JSON.parse(j) : null;
+  if (!r?.code) return bildir(r?.error || 'Bu kayıtta doğrulama anahtarı yok.');
+  kopyala(r.code, `Doğrulama kodu (${r.left} sn geçerli)`);
+}
+
+function kartNoKopyala(id) {
+  const n = kayit(id)?.card?.number;
+  if (!n) return bildir('Bu kartta numara yok.');
+  kopyala(n, 'Kart numarası');
+}
+
+/** Yeni kayıt: önce tür seçilir (tür süzgeci açıksa o tür) */
+function yeniKayit() {
+  if (S.suzgec.t === 'tur') return duzenle(null, S.suzgec.k);
+  goster(
+    'tur-sec',
+    cubuk({ sol: cubukDugme('Vazgeç', liste), orta: 'Yeni kayıt' }),
+    h('div', { class: 'grup-baslik', text: 'Kayıt türü' }),
+    h(
+      'div',
+      { class: 'grup' },
+      Object.entries(TURLER).map(([k, t]) =>
+        h(
+          'button',
+          { type: 'button', class: 'satir avatarli', onclick: () => duzenle(null, k) },
+          turSimgesi(k),
+          h('div', { class: 'govde' }, h('div', { class: 'deger', text: t.ad }), h('div', { class: 'alt', text: t.aciklama })),
+          h('span', { class: 'ok' }, ikon('ileri')),
+        ),
+      ),
+    ),
+    h('p', { class: 'grup-not', text: 'Tür sonradan değiştirilemez. Değerleri kayıt ayrıntısında dokunarak kopyalarsınız.' }),
+  );
 }
 
 // ----------------------------------------------------------------- ayrıntı
@@ -1047,170 +1377,567 @@ const kopyaDugmesi = (metin, ne) =>
     ikon('kopyala'),
   );
 
-function ayrinti(id) {
-  const e = kayit(id);
-  if (!e) return liste();
+/** Dokununca kopyalanan, açık değerli satır */
+function acikSatir(etiket, deger, ne, { coklu } = {}) {
+  return h(
+    'div',
+    { class: 'satir dokun', onclick: () => kopyala(deger, ne) },
+    h('div', { class: 'govde' }, etiket ? h('div', { class: 'etiket', text: etiket }) : null, h('div', { class: 'deger' + (coklu ? ' notlar' : ''), text: deger })),
+    kopyaDugmesi(deger, ne),
+  );
+}
+
+/** Değeri gizli (noktalı) satır; göz düğmesiyle gösterilir */
+function gizliSatir(etiket, deger, ne, { yazi = true } = {}) {
   let acik = false;
-  const parolaDegeri = h('div', { class: 'deger parola-deger' });
+  const d = h('div', { class: 'deger' + (yazi ? ' parola-deger' : '') });
   const goz = h('button', { type: 'button', class: 'ikon-dugme' });
-  const parolaCiz = () => {
-    parolaDegeri.textContent = acik ? e.password : '•'.repeat(Math.min(14, Math.max(8, [...e.password].length)));
-    parolaDegeri.classList.toggle('gizli-parola', !acik);
+  const ciz = () => {
+    d.textContent = acik ? deger : '•'.repeat(Math.min(14, Math.max(8, [...deger].length)));
+    d.classList.toggle('gizli-parola', !acik);
     goz.replaceChildren(ikon(acik ? 'gozKapali' : 'goz'));
-    goz.setAttribute('aria-label', acik ? 'Parolayı gizle' : 'Parolayı göster');
+    goz.setAttribute('aria-label', acik ? `${ne} gizle` : `${ne} göster`);
   };
   goz.onclick = (ev) => {
     ev.stopPropagation();
     acik = !acik;
-    parolaCiz();
+    ciz();
   };
-  parolaCiz();
+  ciz();
+  return h('div', { class: 'satir dokun', onclick: () => kopyala(deger, ne) }, h('div', { class: 'govde' }, h('div', { class: 'etiket', text: etiket }), d), goz, kopyaDugmesi(deger, ne));
+}
 
-  const giris = [];
-  if (e.username) {
-    giris.push(
-      h(
-        'div',
-        { class: 'satir dokun', onclick: () => kopyala(e.username, 'Kullanıcı adı') },
-        h('div', { class: 'govde' }, h('div', { class: 'etiket', text: 'Kullanıcı adı' }), h('div', { class: 'deger', text: e.username })),
-        kopyaDugmesi(e.username, 'Kullanıcı adı'),
-      ),
-    );
-  }
-  if (e.password) {
-    giris.push(
-      h(
-        'div',
-        { class: 'satir dokun', onclick: () => kopyala(e.password, 'Parola') },
-        h('div', { class: 'govde' }, h('div', { class: 'etiket', text: 'Parola' }), parolaDegeri),
-        goz,
-        kopyaDugmesi(e.password, 'Parola'),
-      ),
-    );
-  }
-
-  const adresler = e.uris.map((u) => {
-    const url = webAdresi(u);
-    return h(
-      'div',
-      { class: 'satir' },
-      h('div', { class: 'govde' }, h('div', { class: 'etiket', text: 'Web adresi' }), h('div', { class: 'deger', text: u })),
-      url ? h('a', { class: 'ikon-dugme', href: url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Sitede aç' }, ikon('dis')) : null,
-      kopyaDugmesi(u, 'Adres'),
-    );
-  });
-
-  const sil = async () => {
-    if (!(await sor('Kayıt silinsin mi?', `“${e.title}” bu telefondaki kasadan silinecek.`, { evet: 'Sil', tehlike: true })) || !S.kasa) return;
-    S.kasa.remove(e.id);
-    try {
-      await kalici();
-    } catch (x) {
-      bilgiVer('Kaydedilemedi', x.message);
+/** Her saniye yenilenen doğrulama kodu satırı. `ciz`, ekran çizildikten
+ *  sonra S.sayac ile düzenli çağrılır (ekran değişince goster durdurur). */
+function kodSatiri(id) {
+  const kod = h('div', { class: 'deger kod' });
+  const dolgu = h('div', { class: 'kod-dolgu' });
+  const sure = h('div', { class: 'kod-sure' });
+  let son = null;
+  const kopyalaKod = () => {
+    ciz();
+    if (son?.code) kopyala(son.code, `Doğrulama kodu (${son.left} sn geçerli)`);
+  };
+  const satir = h(
+    'div',
+    { class: 'satir dokun kod-satiri', onclick: kopyalaKod },
+    h('div', { class: 'govde' }, h('div', { class: 'etiket', text: 'Doğrulama kodu' }), kod, h('div', { class: 'kod-cubuk' }, dolgu)),
+    sure,
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'ikon-dugme',
+        'aria-label': 'Doğrulama kodunu kopyala',
+        onclick: (ev) => {
+          ev.stopPropagation();
+          kopyalaKod();
+        },
+      },
+      ikon('kopyala'),
+    ),
+  );
+  const ciz = () => {
+    const j = S.kasa?.totp_now(id);
+    if (!j) return;
+    son = JSON.parse(j);
+    if (son.error) {
+      kod.textContent = son.error;
+      kod.classList.add('hata-yazi');
+      sure.textContent = '';
+      return;
     }
-    listeyiYenile();
-    liste();
-    bildir('Kayıt silindi.');
+    kod.textContent = son.grouped;
+    sure.textContent = `${son.left} sn`;
+    dolgu.style.width = `${(100 * son.left) / son.period}%`;
+    satir.classList.toggle('bitiyor', son.left <= 5);
+  };
+  ciz();
+  return { satir, ciz };
+}
+
+// ------------------------------------------------------------- dosya ekleri
+
+const MIME = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  heic: 'image/heic',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  txt: 'text/plain',
+  csv: 'text/csv',
+  json: 'application/json',
+  zip: 'application/zip',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+const mimeTuru = (ad) => MIME[ad.split('.').pop().toLowerCase()] || 'application/octet-stream';
+
+/** Ayrıntısı açık kaydın kimliği (ek eklenince/silinince yeniden çizmek için) */
+let ayrintiKimligi = null;
+const ayrintiAcik = (id) => S.gorunum === 'ayrinti' && ayrintiKimligi === id;
+
+function ekSatiri(id, a) {
+  return h(
+    'div',
+    { class: 'satir dokun', onclick: () => ekiPaylas(a) },
+    ikon('ek'),
+    h('div', { class: 'govde' }, h('div', { class: 'deger tek', text: a.name }), h('div', { class: 'alt', text: `${sx.size_text(a.size)} · ${tarih(a.added * 1000)}` })),
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'ikon-dugme',
+        'aria-label': `${a.name}: paylaş ya da kaydet`,
+        onclick: (ev) => {
+          ev.stopPropagation();
+          ekiPaylas(a);
+        },
+      },
+      ikon('paylas'),
+    ),
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'ikon-dugme tehlike-ikon',
+        'aria-label': `${a.name}: sil`,
+        onclick: (ev) => {
+          ev.stopPropagation();
+          ekiSil(id, a);
+        },
+      },
+      ikon('eksi'),
+    ),
+  );
+}
+
+/** Eki paylaşma sayfasıyla açar (Dosyalar'a kaydet, Önizleme …). Dokunuşun
+ *  içinde, beklemeden çağrılmalı: iOS paylaşmayı yalnız dokunuşa izin verir. */
+function ekiPaylas(a) {
+  const veri = S.kasa?.attachment(a.id);
+  if (!veri) return bildir('Ekin içeriği bulunamadı.');
+  const dosya = new File([veri], a.name, { type: mimeTuru(a.name) });
+  veri.fill(0);
+  if (navigator.canShare?.({ files: [dosya] })) {
+    navigator.share({ files: [dosya] }).catch((x) => {
+      if (x.name !== 'AbortError') bilgiVer('Paylaşılamadı', x.message);
+    });
+    return;
+  }
+  const u = URL.createObjectURL(dosya);
+  const bag = h('a', { href: u, download: a.name, hidden: true });
+  document.body.append(bag);
+  bag.click();
+  bag.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 30000);
+}
+
+async function ekEkle(id) {
+  const f = await dosyaSec();
+  if (!f || !S.kasa) return;
+  const sinir = JSON.parse(S.kasa.attachment_limits());
+  // Büyük dosya belleğe okunmadan geri çevrilir
+  if (f.size > sinir.max) return bilgiVer('Dosya çok büyük', `“${f.name}” ${sx.size_text(f.size)}. Bir ek en çok ${sx.size_text(sinir.max)} olabilir.`);
+  let veri;
+  try {
+    veri = new Uint8Array(await f.arrayBuffer());
+  } catch (x) {
+    return bilgiVer('Dosya okunamadı', x.message);
+  }
+  const r = await degistir((k) => k.add_attachment(id, f.name, veri), 'Dosya eklenemedi');
+  veri.fill(0);
+  if (!r) return;
+  if (ayrintiAcik(id)) ayrinti(id);
+  bildir('Dosya eklendi.');
+}
+
+async function ekiSil(id, a) {
+  if (!(await sor('Ek silinsin mi?', `“${a.name}” kasadan silinecek. Bu işlem geri alınamaz.`, { evet: 'Sil', tehlike: true }))) return;
+  if (!(await degistir((k) => k.remove_attachment(id, a.id)))) return;
+  if (ayrintiAcik(id)) ayrinti(id);
+  bildir('Ek silindi.');
+}
+
+function adresSatiri(u) {
+  const url = webAdresi(u);
+  return h(
+    'div',
+    { class: 'satir' },
+    h('div', { class: 'govde' }, h('div', { class: 'etiket', text: 'Web adresi' }), h('div', { class: 'deger', text: u })),
+    url ? h('a', { class: 'ikon-dugme', href: url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Sitede aç' }, ikon('dis')) : null,
+    kopyaDugmesi(u, 'Adres'),
+  );
+}
+
+function ayrinti(id) {
+  const e = kayit(id);
+  if (!e) return liste();
+  const tur = e.kind || 'login';
+  const copte = e.deleted > 0;
+  const gruplar = [];
+  const grup = (baslik, satirlar) => {
+    const s = satirlar.filter(Boolean);
+    if (s.length) gruplar.push(h('div', { class: 'grup-baslik', text: baslik }), h('div', { class: 'grup' }, s));
   };
 
+  const kodu = tur === 'login' && e.totp && !copte ? kodSatiri(e.id) : null;
+  if (tur === 'login') {
+    grup('Giriş', [e.username && acikSatir('Kullanıcı adı', e.username, 'Kullanıcı adı'), e.password && gizliSatir('Parola', e.password, 'Parola'), kodu?.satir]);
+    grup('Web', e.uris.map(adresSatiri));
+  } else if (tur === 'card') {
+    const c = e.card || {};
+    const marka = c.number ? sx.card_brand(c.number) : null;
+    grup('Kart', [
+      c.holder && acikSatir('Kart sahibi', c.holder, 'Kart sahibi'),
+      c.number && gizliSatir(marka ? `Kart numarası · ${marka}` : 'Kart numarası', c.number, 'Kart numarası'),
+      c.expiry && acikSatir('Son kullanma', c.expiry, 'Son kullanma tarihi'),
+      c.cvv && gizliSatir('Güvenlik kodu', c.cvv, 'Güvenlik kodu'),
+    ]);
+  } else if (tur === 'identity') {
+    const d = e.identity || {};
+    grup('Kimlik', [
+      d.full_name && acikSatir('Ad soyad', d.full_name, 'Ad soyad'),
+      d.national_id && gizliSatir('T.C. kimlik no', d.national_id, 'Kimlik numarası'),
+      d.birth_date && acikSatir('Doğum tarihi', d.birth_date, 'Doğum tarihi'),
+      d.phone && acikSatir('Telefon', d.phone, 'Telefon'),
+      d.email && acikSatir('E-posta', d.email, 'E-posta'),
+      d.address && acikSatir('Adres', d.address, 'Adres', { coklu: true }),
+    ]);
+  }
+  if (e.notes) grup(tur === 'note' ? 'Not' : 'Notlar', [acikSatir(null, e.notes, 'Not', { coklu: true })]);
+  grup(
+    'Özel alanlar',
+    (e.fields || []).filter((f) => f.value).map((f) => (f.hidden ? gizliSatir(f.name || 'Alan', f.value, f.name || 'Alan değeri', { yazi: false }) : acikSatir(f.name || 'Alan', f.value, f.name || 'Alan değeri'))),
+  );
+  if (!copte) {
+    gruplar.push(
+      h('div', { class: 'grup-baslik', text: 'Dosya ekleri' }),
+      h(
+        'div',
+        { class: 'grup' },
+        (e.attachments || []).map((a) => ekSatiri(e.id, a)),
+        h('button', { type: 'button', class: 'satir vurgulu', onclick: () => ekEkle(e.id) }, ikon('arti'), h('div', { class: 'govde', text: 'Dosya ekle' })),
+      ),
+    );
+  }
+  grup(
+    'Parola geçmişi',
+    (e.history || []).map((p) => gizliSatir(`${tarih(p.changed * 1000)} tarihine kadar`, p.password, 'Eski parola')),
+  );
+
+  const favori = async () => {
+    const r = await degistir((k) => k.set_favorite(e.id, !e.favorite));
+    if (!r) return;
+    bildir(e.favorite ? 'Favorilerden çıkarıldı.' : 'Favorilere eklendi.');
+    ayrinti(e.id);
+  };
+  const copeAt = async () => {
+    if (!(await sor('Çöp kutusuna taşınsın mı?', `“${e.title}” çöp kutusuna taşınacak. Oradan geri yükleyebilirsiniz.`, { evet: 'Taşı', tehlike: true }))) return;
+    if (!(await degistir((k) => k.trash(e.id)))) return;
+    liste();
+    bildir('Çöp kutusuna taşındı.');
+  };
+  const geriYukle = async () => {
+    if (!(await degistir((k) => k.restore(e.id)))) return;
+    ayrinti(e.id);
+    bildir('Geri yüklendi.');
+  };
+  const kaliciSil = async () => {
+    if (!(await sor('Kalıcı olarak silinsin mi?', `“${e.title}” kasadan tamamen silinecek. Bu işlem geri alınamaz.`, { evet: 'Sil', tehlike: true }))) return;
+    if (!(await degistir((k) => k.remove(e.id)))) return;
+    liste();
+    bildir('Kalıcı olarak silindi.');
+  };
+
+  const yildiz = h(
+    'button',
+    { type: 'button', class: 'ikon-dugme yildiz-dugme', 'aria-pressed': String(!!e.favorite), 'aria-label': e.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle', onclick: favori },
+    ikon('yildiz', e.favorite),
+  );
+  const alt = [TURLER[tur].ad, e.folder].filter(Boolean).join(' · ');
+  const bulgular = copte ? [] : sorunlar(e.id);
   goster(
     'ayrinti',
-    cubuk({ sol: geriDugme('Kayıtlar', liste), sag: cubukDugme('Düzenle', () => duzenle(e.id), { kalin: false }) }),
-    h('div', { class: 'kayit-bas' }, avatar(e.title, true), h('h1', { text: e.title })),
-    giris.length ? [h('div', { class: 'grup-baslik', text: 'Giriş' }), h('div', { class: 'grup' }, giris)] : null,
-    adresler.length ? [h('div', { class: 'grup-baslik', text: 'Web' }), h('div', { class: 'grup' }, adresler)] : null,
-    e.notes
-      ? [
-          h('div', { class: 'grup-baslik', text: 'Notlar' }),
-          h('div', { class: 'grup' }, h('div', { class: 'satir' }, h('div', { class: 'govde' }, h('div', { class: 'deger notlar', text: e.notes })), kopyaDugmesi(e.notes, 'Not'))),
-        ]
+    cubuk({ sol: geriDugme(suzgecAdi(), liste), sag: copte ? null : [yildiz, cubukDugme('Düzenle', () => duzenle(e.id))] }),
+    copte ? h('div', { class: 'serit' }, ikon('cop'), h('div', { class: 'govde', text: 'Bu kayıt çöp kutusunda. Düzenlemek ya da kopyalamak için geri yükleyin.' })) : null,
+    h('div', { class: 'kayit-bas' }, kayitSimgesi({ kind: tur, title: e.title }, true), h('h1', { text: e.title }), h('div', { class: 'kayit-alt', text: alt })),
+    bulgular.length
+      ? h(
+          'div',
+          { class: 'serit saglik-serit' },
+          ikon('uyari'),
+          h(
+            'div',
+            { class: 'govde' },
+            bulgular.map((b) => {
+              const t = sorunTuru(b.code);
+              return h('div', { class: 'bulgu' }, h('strong', { text: t?.title || b.code }), ` · ${b.detail}`, t ? h('div', { class: 'aciklama', text: t.advice }) : null);
+            }),
+          ),
+        )
       : null,
+    copte ? null : gruplar,
     h('p', { class: 'grup-not', text: `Son değişiklik: ${tarih(e.modified * 1000)}` }),
-    e.window || e.sequence ? h('p', { class: 'grup-not', text: 'Bu kaydın bilgisayardaki otomatik doldurma ayarları (hedef pencere, yazma dizisi) telefonda düzenlense de korunur.' }) : null,
-    h('div', { class: 'grup-baslik', text: ' ' }),
-    h('div', { class: 'grup' }, h('button', { type: 'button', class: 'satir tehlikeli', text: 'Kaydı sil', onclick: sil })),
+    tur === 'login' && (e.window || e.sequence) ? h('p', { class: 'grup-not', text: 'Bu kaydın bilgisayardaki otomatik doldurma ayarları (hedef pencere, yazma dizisi) telefonda düzenlense de korunur.' }) : null,
+    h('div', { class: 'grup-baslik', text: ' ' }),
+    copte
+      ? h(
+          'div',
+          { class: 'grup' },
+          h('button', { type: 'button', class: 'satir vurgulu', onclick: geriYukle }, ikon('yenile'), h('div', { class: 'govde', text: 'Geri yükle' })),
+          h('button', { type: 'button', class: 'satir tehlikeli', text: 'Kalıcı olarak sil', onclick: kaliciSil }),
+        )
+      : h('div', { class: 'grup' }, h('button', { type: 'button', class: 'satir tehlikeli', text: 'Çöp kutusuna taşı', onclick: copeAt })),
   );
+  ayrintiKimligi = e.id;
+  if (kodu) S.sayac = setInterval(kodu.ciz, 500);
 }
 
 // ---------------------------------------------------------------- düzenle
 
-function alan(etiket, girdi) {
+function alan(etiket, ...girdi) {
   return h('label', { class: 'alan' }, h('span', { text: etiket }), girdi);
 }
 
-function duzenle(id) {
-  const e = id ? kayit(id) : { id: '', title: '', username: '', password: '', uris: [], notes: '' };
-  if (!e) return liste();
-  const sade = { autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' };
-  const baslik = h('input', { type: 'text', value: e.title, autocomplete: 'off', autocapitalize: 'words', placeholder: 'Ör. e-Devlet, Banka' });
-  const kullanici = h('input', { type: 'text', value: e.username, ...sade, placeholder: 'Kullanıcı adı ya da e-posta' });
-  const parola = h('input', { type: e.password ? 'password' : 'text', value: e.password, ...sade, class: 'parola-deger', placeholder: 'Parola' });
-  const adresler = h('textarea', { value: e.uris.join('\n'), ...sade, inputmode: 'url', rows: '2', placeholder: 'ornek.com.tr (her satıra bir adres)' });
-  const notlar = h('textarea', { value: e.notes, rows: '3', autocomplete: 'off', placeholder: 'İsteğe bağlı' });
+const SADE = { autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' };
 
-  const guc = gucGostergesi();
-  guc.guncelle(e.password);
+/** Parola gibi gizli girdinin göz düğmesi */
+function gozDugmesi(girdi, ne) {
   const goz = h('button', { type: 'button', class: 'ikon-dugme' });
-  const gozCiz = () => {
-    const acik = parola.type === 'text';
+  const ciz = () => {
+    const acik = girdi.type === 'text';
     goz.replaceChildren(ikon(acik ? 'gozKapali' : 'goz'));
-    goz.setAttribute('aria-label', acik ? 'Parolayı gizle' : 'Parolayı göster');
+    goz.setAttribute('aria-label', acik ? `${ne} gizle` : `${ne} göster`);
   };
   goz.onclick = () => {
-    parola.type = parola.type === 'text' ? 'password' : 'text';
-    gozCiz();
+    girdi.type = girdi.type === 'text' ? 'password' : 'text';
+    ciz();
   };
-  gozCiz();
-  parola.addEventListener('input', () => guc.guncelle(parola.value));
+  ciz();
+  return { goz, ciz };
+}
 
-  // Parola üreteci
-  const u = S.ayar.uretec;
-  const uretec = h('div', { class: 'uretec', hidden: true });
-  const uzunlukYazi = h('span', { text: String(u.uzunluk) });
-  const uret = () => {
-    parola.value = sx.generate_password(u.uzunluk, u.buyuk, u.kucuk, u.rakam, u.simge, u.benzer);
-    parola.type = 'text';
-    gozCiz();
-    guc.guncelle(parola.value);
+function gizliAlan(etiket, deger, ne, ozellik = {}) {
+  const g = h('input', { type: deger ? 'password' : 'text', value: deger || '', ...SADE, class: 'parola-deger', ...ozellik });
+  const { goz, ciz } = gozDugmesi(g, ne);
+  return { girdi: g, ciz, kok: h('div', { class: 'alan' }, h('span', { text: etiket }), h('div', { class: 'yan' }, g, goz)) };
+}
+
+/** Klasör seçimi; sondaki seçenek yeni klasör açar */
+function klasorSecimi(deger) {
+  const s = h('select', { 'aria-label': 'Klasör' });
+  const doldur = (secili) => {
+    s.replaceChildren(
+      h('option', { value: '', text: 'Klasörsüz' }),
+      ...S.klasorler.map((k) => h('option', { value: k, text: k })),
+      // Ayrı değer: seçim araçları değere göre seçse de "Klasörsüz"le karışmasın
+      h('option', { value: '__yeni_klasor__', 'data-yeni': '1', text: '+ Yeni klasör…' }),
+    );
+    // Kayıttaki yazılış listedekinden farklıysa (büyük/küçük harf) listedeki seçilir
+    const anahtar = sx.fold(secili.trim());
+    const bulunan = anahtar ? S.klasorler.find((k) => sx.fold(k) === anahtar) : null;
+    s.selectedIndex = bulunan ? S.klasorler.indexOf(bulunan) + 1 : 0;
   };
-  const kaydirici = h('input', { type: 'range', min: '8', max: '64', value: String(u.uzunluk), 'aria-label': 'Uzunluk' });
-  kaydirici.addEventListener('input', () => {
-    u.uzunluk = Number(kaydirici.value);
-    uzunlukYazi.textContent = kaydirici.value;
-    uret();
+  doldur(deger || '');
+  let onceki = s.selectedIndex;
+  s.addEventListener('change', async () => {
+    if (!s.selectedOptions[0]?.dataset.yeni) {
+      onceki = s.selectedIndex;
+      return;
+    }
+    s.selectedIndex = onceki;
+    const yeni = await klasorEkle();
+    if (yeni != null && s.isConnected) {
+      doldur(yeni);
+      onceki = s.selectedIndex;
+    }
   });
-  kaydirici.addEventListener('change', ayarKaydet);
-  const secenek = (ad, yazi) => {
-    const c = h('button', { type: 'button', class: 'cip', text: yazi, 'aria-pressed': String(u[ad]) });
-    c.onclick = () => {
-      const acik = ['buyuk', 'kucuk', 'rakam', 'simge'].filter((k) => u[k]);
-      if (u[ad] && ad !== 'benzer' && acik.length === 1) return bildir('En az bir karakter grubu seçili olmalı.');
-      u[ad] = !u[ad];
-      c.setAttribute('aria-pressed', String(u[ad]));
-      uret();
-      ayarKaydet();
+  return s;
+}
+
+/** Özel alan düzenleyici: ad, değer, gizli, kaldır */
+function ozelAlanlar(ilk) {
+  const kap = h('div', { class: 'ozel-liste' });
+  const satirlar = [];
+  const ekle = (f) => {
+    const ad = h('input', { type: 'text', value: f.name || '', ...SADE, autocapitalize: 'sentences', placeholder: 'Alan adı (ör. Müşteri no)', 'aria-label': 'Alan adı' });
+    const deger = h('input', { type: f.hidden ? 'password' : 'text', value: f.value || '', ...SADE, placeholder: 'Değer', 'aria-label': 'Alan değeri' });
+    const s = { ad, deger, gizli: !!f.hidden };
+    const gizli = h('button', { type: 'button', class: 'cip', 'aria-pressed': String(s.gizli), text: 'Gizli' });
+    gizli.onclick = () => {
+      s.gizli = !s.gizli;
+      gizli.setAttribute('aria-pressed', String(s.gizli));
+      deger.type = s.gizli ? 'password' : 'text';
     };
-    return c;
+    const kok = h('div', { class: 'alan ozel' });
+    const kaldir = h('button', { type: 'button', class: 'ikon-dugme tehlike-ikon', 'aria-label': 'Alanı kaldır' }, ikon('eksi'));
+    kaldir.onclick = () => {
+      kok.remove();
+      satirlar.splice(satirlar.indexOf(s), 1);
+    };
+    kok.append(h('div', { class: 'yan' }, ad, gizli, kaldir), h('div', { class: 'yan' }, deger));
+    satirlar.push(s);
+    kap.append(kok);
+    return s;
   };
-  uretec.append(
-    h('div', { class: 'uzunluk' }, h('span', { text: 'Uzunluk' }), kaydirici, uzunlukYazi),
-    h('div', { class: 'secenekler' }, secenek('buyuk', 'A–Z'), secenek('kucuk', 'a–z'), secenek('rakam', '0–9'), secenek('simge', '!@#'), secenek('benzer', 'Benzerleri çıkar')),
-    h('div', { class: 'dugmeler' }, h('button', { type: 'button', class: 'dugme ikincil', onclick: uret }, ikon('zar'), 'Yeniden üret')),
-  );
-  const zar = h('button', { type: 'button', class: 'ikon-dugme', 'aria-label': 'Parola üret', 'aria-expanded': 'false' }, ikon('zar'));
-  zar.onclick = () => {
-    uretec.hidden = !uretec.hidden;
-    zar.setAttribute('aria-expanded', String(!uretec.hidden));
-    if (!uretec.hidden && (!parola.value || parola.value === e.password)) uret();
+  ilk.forEach(ekle);
+  const ekleDugmesi = h('button', { type: 'button', class: 'satir vurgulu', onclick: () => ekle({}).ad.focus() }, ikon('arti'), h('div', { class: 'govde', text: 'Alan ekle' }));
+  return {
+    kok: h('div', { class: 'grup' }, kap, ekleDugmesi),
+    deger: () => satirlar.map((s) => ({ name: s.ad.value, value: s.deger.value, hidden: s.gizli })),
   };
+}
+
+function yeniTaslak(tur) {
+  const f = S.suzgec;
+  return {
+    id: '',
+    kind: tur,
+    title: '',
+    username: '',
+    password: '',
+    uris: [],
+    notes: '',
+    folder: f.t === 'klasor' ? f.ad : '',
+    favorite: f.t === 'favori',
+    fields: [],
+    card: tur === 'card' ? {} : null,
+    identity: tur === 'identity' ? {} : null,
+    totp: '',
+  };
+}
+
+function duzenle(id, yeniTur = 'login') {
+  const e = id ? kayit(id) : yeniTaslak(yeniTur);
+  if (!e) return liste();
+  if (e.deleted) return ayrinti(id);
+  const tur = e.kind || 'login';
+  const ornek = { login: 'Ör. e-Devlet, Banka', note: 'Ör. Wi-Fi şifreleri', card: 'Ör. Maaş kartı', identity: 'Ör. Kimlik bilgilerim' }[tur];
+  const baslik = h('input', { type: 'text', value: e.title, autocomplete: 'off', autocapitalize: 'words', placeholder: ornek });
+  const klasor = klasorSecimi(e.folder);
+  const favori = anahtarDugmesi(e.favorite, () => {});
+  const notlar = h('textarea', { value: e.notes, rows: tur === 'note' ? '10' : '3', autocomplete: 'off', placeholder: tur === 'note' ? 'Notunuz… Kasada şifreli saklanır.' : 'İsteğe bağlı' });
+  const ozel = ozelAlanlar(e.fields || []);
+  const bolumler = [];
+  let turDegerleri = () => ({});
+
+  if (tur === 'login') {
+    const kullanici = h('input', { type: 'text', value: e.username, ...SADE, placeholder: 'Kullanıcı adı ya da e-posta' });
+    const parola = h('input', { type: e.password ? 'password' : 'text', value: e.password, ...SADE, class: 'parola-deger', placeholder: 'Parola' });
+    const adresler = h('textarea', { value: e.uris.join('\n'), ...SADE, inputmode: 'url', rows: '2', placeholder: 'ornek.com.tr (her satıra bir adres)' });
+    const guc = gucGostergesi();
+    guc.guncelle(e.password);
+    const goz = gozDugmesi(parola, 'Parolayı');
+    parola.addEventListener('input', () => guc.guncelle(parola.value));
+    const uretec = uretecBileseni((v) => {
+      parola.value = v;
+      parola.type = 'text';
+      goz.ciz();
+      guc.guncelle(v);
+    }, { gucGoster: false });
+    uretec.kok.hidden = true;
+    const zar = h('button', { type: 'button', class: 'ikon-dugme', 'aria-label': 'Parola üret', 'aria-expanded': 'false' }, ikon('zar'));
+    zar.onclick = () => {
+      uretec.kok.hidden = !uretec.kok.hidden;
+      zar.setAttribute('aria-expanded', String(!uretec.kok.hidden));
+      if (!uretec.kok.hidden && (!parola.value || parola.value === e.password)) uretec.uret();
+    };
+    const kod = gizliAlan('Doğrulama anahtarı', e.totp, 'Doğrulama anahtarını', { placeholder: 'Anahtar ya da otpauth:// bağlantısı' });
+    const kodNot = h('div', { class: 'alan-not' });
+    const kodDenetle = () => {
+      const v = kod.girdi.value.trim();
+      kodNot.classList.remove('hata-yazi');
+      if (!v) return (kodNot.textContent = 'Site iki adımlı doğrulama istiyorsa QR düğmesiyle kodun fotoğrafını ya da ekran görüntüsünü seçin.');
+      const r = JSON.parse(sx.totp_check(v));
+      if (!r.ok) {
+        kodNot.textContent = r.error;
+        kodNot.classList.add('hata-yazi');
+      } else kodNot.textContent = 'Anahtar geçerli' + (r.issuer || r.account ? `: ${[r.issuer, r.account].filter(Boolean).join(' · ')}` : '.');
+    };
+    kod.girdi.addEventListener('input', kodDenetle);
+    kodDenetle();
+    const qr = h('button', { type: 'button', class: 'ikon-dugme', 'aria-label': 'QR kodunu fotoğraftan oku' }, ikon('qr'));
+    qr.onclick = async () => {
+      const f = await dosyaSec('image/*');
+      if (!f || !qr.isConnected) return;
+      qr.disabled = true;
+      try {
+        const bag = await qrOku(f);
+        if (!qr.isConnected) return;
+        kod.girdi.value = bag;
+        kod.girdi.type = 'password';
+        kod.ciz();
+        kodDenetle();
+        const r = JSON.parse(sx.totp_check(bag));
+        if (!baslik.value.trim() && r.issuer) baslik.value = r.issuer;
+        if (!kullanici.value.trim() && r.account) kullanici.value = r.account;
+        bildir('QR kodu okundu. Kaydetmeyi unutmayın.');
+      } catch (x) {
+        bilgiVer('QR kodu okunamadı', x.message);
+      } finally {
+        qr.disabled = false;
+      }
+    };
+    kod.kok.querySelector('.yan').append(qr);
+    kod.kok.append(kodNot);
+    bolumler.push(
+      h('div', { class: 'grup-baslik', text: 'Giriş' }),
+      h(
+        'div',
+        { class: 'grup' },
+        alan('Kullanıcı adı', kullanici),
+        h('div', { class: 'alan' }, h('span', { text: 'Parola' }), h('div', { class: 'yan' }, parola, goz.goz, zar), guc.kok),
+        uretec.kok,
+        kod.kok,
+      ),
+      h('div', { class: 'grup-baslik', text: 'Web' }),
+      h('div', { class: 'grup' }, alan('Web adresleri', adresler)),
+    );
+    turDegerleri = () => ({ username: kullanici.value, password: parola.value, uris: adresler.value.split('\n'), totp: kod.girdi.value });
+  } else if (tur === 'card') {
+    const c = e.card || {};
+    const sahip = h('input', { type: 'text', value: c.holder || '', ...SADE, autocapitalize: 'characters', placeholder: 'Kartın üzerindeki ad' });
+    const no = gizliAlan('Kart numarası', c.number, 'Kart numarasını', { inputmode: 'numeric', placeholder: '0000 0000 0000 0000' });
+    const marka = h('div', { class: 'marka' });
+    const markaCiz = () => (marka.textContent = sx.card_brand(no.girdi.value) || '');
+    no.girdi.addEventListener('input', markaCiz);
+    markaCiz();
+    no.kok.append(marka);
+    const skt = h('input', { type: 'text', value: c.expiry || '', ...SADE, inputmode: 'numeric', placeholder: 'AA/YY' });
+    const cvv = gizliAlan('Güvenlik kodu (CVV)', c.cvv, 'Güvenlik kodunu', { inputmode: 'numeric', placeholder: '000' });
+    bolumler.push(h('div', { class: 'grup-baslik', text: 'Kart' }), h('div', { class: 'grup' }, alan('Kart sahibi', sahip), no.kok, alan('Son kullanma', skt), cvv.kok));
+    turDegerleri = () => ({ card: { holder: sahip.value.trim(), number: no.girdi.value.trim(), expiry: skt.value.trim(), cvv: cvv.girdi.value.trim() } });
+  } else if (tur === 'identity') {
+    const d = e.identity || {};
+    const ad = h('input', { type: 'text', value: d.full_name || '', autocomplete: 'off', autocapitalize: 'words' });
+    const tc = gizliAlan('T.C. kimlik no', d.national_id, 'Kimlik numarasını', { inputmode: 'numeric', placeholder: '11 hane' });
+    const dogum = h('input', { type: 'text', value: d.birth_date || '', ...SADE, inputmode: 'numeric', placeholder: 'GG.AA.YYYY' });
+    const tel = h('input', { type: 'tel', value: d.phone || '', ...SADE });
+    const eposta = h('input', { type: 'email', value: d.email || '', ...SADE });
+    const adres = h('textarea', { value: d.address || '', rows: '2', autocomplete: 'off' });
+    bolumler.push(
+      h('div', { class: 'grup-baslik', text: 'Kimlik' }),
+      h('div', { class: 'grup' }, alan('Ad soyad', ad), tc.kok, alan('Doğum tarihi', dogum), alan('Telefon', tel), alan('E-posta', eposta), alan('Adres', adres)),
+    );
+    turDegerleri = () => ({
+      identity: { full_name: ad.value.trim(), national_id: tc.girdi.value.trim(), birth_date: dogum.value.trim(), phone: tel.value.trim(), email: eposta.value.trim(), address: adres.value },
+    });
+  }
 
   const degerler = () => ({
     id: e.id,
+    kind: tur,
     title: baslik.value,
-    username: kullanici.value,
-    password: parola.value,
-    uris: adresler.value.split('\n'),
+    folder: klasor.value,
+    favorite: favori.girdi.checked,
     notes: notlar.value,
+    fields: ozel.deger(),
+    ...turDegerleri(),
   });
   const ilk = JSON.stringify(degerler());
   const hata = h('p', { class: 'hata' });
@@ -1246,23 +1973,220 @@ function duzenle(id) {
 
   goster(
     'duzenle',
-    cubuk({ sol: vazgecDugmesi, orta: id ? 'Düzenle' : 'Yeni kayıt', sag: kaydetDugmesi }),
+    cubuk({ sol: vazgecDugmesi, orta: id ? 'Düzenle' : `Yeni ${TURLER[tur].ad.toLocaleLowerCase('tr')}`, sag: kaydetDugmesi }),
     hata,
-    h('div', { class: 'grup' }, alan('Başlık', baslik)),
-    h('div', { class: 'grup-baslik', text: 'Giriş' }),
-    h(
-      'div',
-      { class: 'grup' },
-      alan('Kullanıcı adı', kullanici),
-      h('div', { class: 'alan' }, h('span', { text: 'Parola' }), h('div', { class: 'yan' }, parola, goz, zar), guc.kok),
-      uretec,
-    ),
-    h('div', { class: 'grup-baslik', text: 'Web' }),
-    h('div', { class: 'grup' }, alan('Web adresleri', adresler)),
-    h('div', { class: 'grup-baslik', text: 'Notlar' }),
-    h('div', { class: 'grup' }, alan('Notlar', notlar)),
+    h('div', { class: 'grup' }, alan('Başlık', baslik), alan('Klasör', klasor), h('label', { class: 'alan yatay' }, h('span', { text: 'Favori' }), favori.kok)),
+    bolumler,
+    h('div', { class: 'grup-baslik', text: tur === 'note' ? 'Not' : 'Notlar' }),
+    h('div', { class: 'grup' }, alan(tur === 'note' ? 'Not' : 'Notlar', notlar)),
+    h('div', { class: 'grup-baslik', text: 'Özel alanlar' }),
+    ozel.kok,
+    h('p', { class: 'grup-not', text: 'Müşteri numarası, güvenlik sorusu gibi ek bilgiler. “Gizli” işaretli değerler parola gibi noktalı gösterilir.' }),
   );
   if (!id) baslik.focus();
+}
+
+/** Resim dosyasını çizilebilir hâle getirir: { kaynak, gen, yuk, kapat } */
+async function resimAc(dosya) {
+  if (self.createImageBitmap) {
+    try {
+      const b = await createImageBitmap(dosya);
+      return { kaynak: b, gen: b.width, yuk: b.height, kapat: () => b.close() };
+    } catch {
+      // Eski Safari: <img> ile denenir
+    }
+  }
+  const url = URL.createObjectURL(dosya);
+  const img = new Image();
+  img.src = url;
+  try {
+    await img.decode();
+  } catch {
+    URL.revokeObjectURL(url);
+    throw new Error('Resim açılamadı. Fotoğraf ya da ekran görüntüsü seçin.');
+  }
+  return { kaynak: img, gen: img.naturalWidth, yuk: img.naturalHeight, kapat: () => URL.revokeObjectURL(url) };
+}
+
+/** Fotoğraftaki doğrulama QR kodunu okur ve otpauth:// bağlantısını
+ *  döndürür. Resim yalnız bellekte işlenir; saklanmaz, gönderilmez. */
+async function qrOku(dosya) {
+  const r = await resimAc(dosya);
+  try {
+    let hata = 'QR kodu bulunamadı.';
+    let onceki = 0;
+    // Büyük fotoğraf küçültülür; ilk boyutta bulunamazsa daha küçüğü denenir
+    for (const enCok of [1600, 800]) {
+      const k = Math.min(1, enCok / Math.max(r.gen, r.yuk));
+      const w = Math.max(1, Math.round(r.gen * k));
+      const y = Math.max(1, Math.round(r.yuk * k));
+      if (w === onceki) continue;
+      onceki = w;
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = y;
+      const cx = c.getContext('2d', { willReadFrequently: true });
+      cx.fillStyle = '#fff';
+      cx.fillRect(0, 0, w, y);
+      cx.drawImage(r.kaynak, 0, 0, w, y);
+      const d = cx.getImageData(0, 0, w, y).data;
+      c.width = c.height = 0;
+      const gri = new Uint8Array(w * y);
+      for (let i = 0, j = 0; j < gri.length; i += 4, j++) gri[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+      await cerceve();
+      try {
+        return sx.qr_find_totp(w, y, gri);
+      } catch (err) {
+        hata = err.message;
+      }
+    }
+    throw new Error(hata);
+  } finally {
+    r.kapat();
+  }
+}
+
+// ---------------------------------------------------------------- üretici
+
+const AYRACLAR = [
+  ['-', 'Tire (-)'],
+  ['.', 'Nokta (.)'],
+  ['_', 'Alt çizgi (_)'],
+  [' ', 'Boşluk'],
+  ['', 'Ayraçsız'],
+];
+
+/** Parola üretici seçenekleri. Seçenek değişince yeni parola üretilip
+ *  `sonuc`a verilir; seçenekler ayarlara kaydedilir. `gucGoster: false`
+ *  güç göstergesini gizler (düzenlemede parola alanının kendi göstergesi var). */
+function uretecBileseni(sonuc, { gucGoster = true } = {}) {
+  const a = S.ayar;
+  const u = a.uretec;
+  const k = a.kelime;
+  const kok = h('div', { class: 'uretec' });
+  const gucYazi = h('span');
+  const guc = h('div', { class: 'guc', 'data-seviye': '0' }, h('div', { class: 'cubuklar' }, h('i'), h('i'), h('i'), h('i')), gucYazi);
+
+  const uret = () => {
+    const kelime = a.uretec_kip === 'kelime';
+    const v = kelime ? sx.generate_passphrase(k.sayi, k.ayrac, k.buyuk, k.rakam, k.turkce) : sx.generate_password(u.uzunluk, u.buyuk, u.kucuk, u.rakam, u.simge, u.benzer);
+    const g = JSON.parse(kelime ? sx.passphrase_info(k.sayi, k.ayrac, k.buyuk, k.rakam, k.turkce) : sx.password_info(u.uzunluk, u.buyuk, u.kucuk, u.rakam, u.simge, u.benzer));
+    guc.dataset.seviye = String(Math.max(1, g.level));
+    gucYazi.textContent = `${g.label} · yaklaşık ${g.bits} bit`;
+    sonuc(v);
+  };
+  const degisti = () => {
+    uret();
+    ayarKaydet();
+  };
+  const cip = (nesne, ad, yazi, kosul) => {
+    const c = h('button', { type: 'button', class: 'cip', text: yazi, 'aria-pressed': String(nesne[ad]) });
+    c.onclick = () => {
+      if (kosul && !kosul()) return;
+      nesne[ad] = !nesne[ad];
+      c.setAttribute('aria-pressed', String(nesne[ad]));
+      degisti();
+    };
+    return c;
+  };
+  const kaydirici = (nesne, ad, en, cok, etiket) => {
+    const yazi = h('span', { text: String(nesne[ad]) });
+    const r = h('input', { type: 'range', min: String(en), max: String(cok), value: String(nesne[ad]), 'aria-label': etiket });
+    r.addEventListener('input', () => {
+      nesne[ad] = Number(r.value);
+      yazi.textContent = r.value;
+      uret();
+    });
+    r.addEventListener('change', ayarKaydet);
+    return h('div', { class: 'uzunluk' }, h('span', { text: etiket }), r, yazi);
+  };
+  const ciz = () => {
+    const kelime = a.uretec_kip === 'kelime';
+    const kip = (ad, yazi) =>
+      h('button', {
+        type: 'button',
+        class: 'cip',
+        text: yazi,
+        'aria-pressed': String(a.uretec_kip === ad),
+        onclick: () => {
+          if (a.uretec_kip === ad) return;
+          a.uretec_kip = ad;
+          ciz();
+          degisti();
+        },
+      });
+    const secenekler = kelime
+      ? [
+          kaydirici(k, 'sayi', 3, 10, 'Kelime'),
+          h(
+            'div',
+            { class: 'secenekler' },
+            (() => {
+              const s = h('select', { class: 'secim cip', 'aria-label': 'Ayraç' }, AYRACLAR.map(([v, y]) => h('option', { value: v, text: y, selected: v === k.ayrac })));
+              s.addEventListener('change', () => {
+                k.ayrac = s.value;
+                degisti();
+              });
+              return s;
+            })(),
+            cip(k, 'buyuk', 'Büyük harfle başlat'),
+            cip(k, 'rakam', 'Rakam ekle'),
+            cip(k, 'turkce', 'Türkçe harfler'),
+          ),
+          h('p', { class: 'uretec-not', text: 'Akılda kalan Türkçe kelimeler. Türkçe harf (ç, ğ, ı, ö, ş, ü) kabul etmeyen sitelerde “Türkçe harfler”i kapalı tutun.' }),
+        ]
+      : [
+          kaydirici(u, 'uzunluk', 8, 64, 'Uzunluk'),
+          h(
+            'div',
+            { class: 'secenekler' },
+            ...[
+              ['buyuk', 'A–Z'],
+              ['kucuk', 'a–z'],
+              ['rakam', '0–9'],
+              ['simge', '!@#'],
+            ].map(([ad, yazi]) =>
+              cip(u, ad, yazi, () => {
+                const acik = ['buyuk', 'kucuk', 'rakam', 'simge'].filter((x) => u[x]);
+                if (u[ad] && acik.length === 1) {
+                  bildir('En az bir karakter grubu seçili olmalı.');
+                  return false;
+                }
+                return true;
+              }),
+            ),
+            cip(u, 'benzer', 'Benzerleri çıkar'),
+          ),
+        ];
+    kok.replaceChildren(
+      h('div', { class: 'secenekler kip' }, kip('karakter', 'Karakter'), kip('kelime', 'Kelime')),
+      ...secenekler,
+      gucGoster ? guc : null,
+      h('div', { class: 'dugmeler' }, h('button', { type: 'button', class: 'dugme ikincil', onclick: uret }, ikon('zar'), 'Yeniden üret')),
+    );
+  };
+  ciz();
+  return { kok, uret };
+}
+
+/** Bağımsız parola üretici ekranı */
+function uretici() {
+  const deger = h('div', { class: 'uretilen parola-deger', 'aria-live': 'polite' });
+  let son = '';
+  const u = uretecBileseni((v) => {
+    son = v;
+    deger.textContent = v;
+  });
+  goster(
+    'uretici',
+    cubuk({ sol: geriDugme(suzgecAdi(), liste), orta: 'Parola üretici' }),
+    h('div', { class: 'grup' }, deger),
+    h('div', { class: 'dugmeler' }, h('button', { type: 'button', class: 'dugme', onclick: () => son && kopyala(son, 'Parola') }, ikon('kopyala'), 'Kopyala')),
+    h('div', { class: 'grup-baslik', text: 'Seçenekler' }),
+    h('div', { class: 'grup' }, u.kok),
+    h('p', { class: 'grup-not', text: 'Üretilen parola kaydedilmez. Bir kayda koymak için kaydı düzenlerken parola alanının yanındaki üret düğmesini kullanın.' }),
+  );
+  u.uret();
 }
 
 // ----------------------------------------------------------------- ayarlar
@@ -1332,7 +2256,7 @@ function ayarlar() {
     karsilama();
   };
 
-  const bilgiler = [`${S.durum.ad || 'kasa.sfx'} · ${S.liste.length} kayıt · ${katmanYazisi(ihtiyac)}`];
+  const bilgiler = [`${S.durum.ad || 'kasa.sfx'} · ${S.liste.filter((r) => !r.deleted).length} kayıt · ${katmanYazisi(ihtiyac)}`];
   if (S.durum.alindi) bilgiler.push(`Telefona alındı: ${tarih(S.durum.alindi)}`);
   if (S.durum.aktarildi) bilgiler.push(`Son dışa aktarma: ${tarih(S.durum.aktarildi)}`);
   if (S.durum.kirli) bilgiler.push('Dışa aktarılmamış değişiklikler var.');
@@ -1435,6 +2359,36 @@ function yardim(donus) {
       ),
       p('İki tarafta aynı anda değişiklik yapmayın: en son kopyalanan dosya diğerinin üzerine yazar. Telefonda aktarılmamış değişiklik varsa listenin üstünde uyarı çıkar.'),
 
+      b('Kayıt türleri, klasörler ve çöp kutusu'),
+      ul(
+        'Yeni kayıt eklerken türünü seçin: giriş (kullanıcı adı ve parola), güvenli not, kart ya da kimlik. Tür sonradan değişmez.',
+        'Kayıtları klasörlere ayırın ve sık kullandıklarınızı yıldızla favorilere ekleyin. Aramanın altındaki çiplerle süzün.',
+        'Her kayda “Özel alanlar” ekleyebilirsiniz (müşteri no, güvenlik sorusu …); “Gizli” işaretlenenler noktalı görünür.',
+        'Silinen kayıt önce çöp kutusuna gider; oradan geri yüklenir ya da kalıcı olarak silinir.',
+        'Parola değiştirildiğinde eskisi kaydın “Parola geçmişi”nde saklanır (son 5).',
+      ),
+      p('Bu özellikler kasa dosyasına yazılır. Kasayı hem bilgisayarda hem telefonda kullanıyorsanız iki tarafta da sifrelex’in güncel sürümünü kullanın: eski sürüm yeni alanları tanımaz.'),
+
+      b('Parola üretici'),
+      p('Listedeki üret düğmesiyle açılır. “Karakter” rastgele harf, rakam ve simgeden; “Kelime” akılda kalan Türkçe kelimelerden (ör. Deniz-Kalem4-Bulut-Pusula-Ceviz) parola üretir.'),
+
+      b('Doğrulama kodları (iki adımlı doğrulama)'),
+      p('sifrelex, Google Authenticator gibi 30 saniyede bir değişen 6 haneli kodları üretebilir.'),
+      ol(
+        'Sitenin güvenlik ayarlarında iki adımlı doğrulamayı açın ve “kimlik doğrulama uygulaması”nı seçin. Site bir QR kodu gösterir.',
+        'Kaydı düzenleyin, “Doğrulama anahtarı” satırındaki QR düğmesine dokunun ve QR kodunun fotoğrafını çekin ya da ekran görüntüsünü seçin. QR okunamazsa sitenin verdiği anahtarı (harf ve rakamlar) yapıştırın.',
+        'Kaydedin ve sitedeki kurulumu kayıtta görünen kodla tamamlayın.',
+      ),
+      p('Kodu kopyalamak için kayıttaki koda ya da listedeki saat düğmesine dokunun. Fotoğraf yalnız QR kodunu okumak için kullanılır; saklanmaz, hiçbir yere gönderilmez. Ekran görüntüsünü sonra Fotoğraflar’dan silin.'),
+      p('Kodlar telefonun saatine göre üretilir; saat yanlışsa kod tutmaz. Kurtarma kodlarını da güvenli bir notta saklayın. Doğrulama anahtarı ile parolayı aynı kasada tutmak kolaylık sağlar ama iki adımı tek kasaya bağlar: en önemli hesaplarda ayrı bir doğrulama uygulaması daha güvenlidir.'),
+
+      b('Dosya ekleri'),
+      p('Kaydı açıp “Dosya ekle”ye dokunun ve Dosyalar’dan ya da Fotoğraflar’dan seçin (pasaport taraması, sözleşme, kurtarma kodları …). Ek kasada şifreli durur ve bilgisayardaki sifrelex’te de görünür. Bir ek en çok 5 MB, kasadaki eklerin toplamı en çok 25 MB olabilir.'),
+      p('Eke dokununca paylaşma sayfası açılır. “Dosyalar’a Kaydet” ile çıkardığınız kopya şifresizdir; işiniz bitince silin.'),
+
+      b('Kasa sağlığı'),
+      p('Aramanın altındaki “Sağlık” çipi zayıf, birden çok kayıtta kullanılan ve bir yılı aşkın süredir değişmeyen parolaları, http:// ile başlayan şifresiz adresleri ve süresi dolmuş kartları listeler. Kaydı açınca sorunun ne olduğu ve ne yapılacağı yazar. Denetim telefonda yapılır; parolalar hiçbir yere gönderilmez.'),
+
       b('Neden otomatik doldurma yok?'),
       p('iOS, başka uygulamalardaki ve Safari’deki parola alanlarını yalnız App Store’dan kurulan uygulamaların doldurmasına izin verir; web uygulamaları bunu yapamaz.'),
       p('Bunun yerine listede kaydın yanındaki kopyala düğmesine dokunun, diğer uygulamada parola alanına basılı tutup “Yapıştır”ı seçin.'),
@@ -1502,6 +2456,7 @@ async function basla() {
     S.deneme = deneme || '';
     S.ayar = { ...structuredClone(VARSAYILAN), ...(ayar || {}) };
     S.ayar.uretec = { ...VARSAYILAN.uretec, ...(ayar?.uretec || {}) };
+    S.ayar.kelime = { ...VARSAYILAN.kelime, ...(ayar?.kelime || {}) };
   } catch (e) {
     ana.replaceChildren(h('p', { class: 'uyari', text: `Bu tarayıcıda yerel depo kullanılamıyor (özel sekme olabilir): ${e.message}` }));
     return;
