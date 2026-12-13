@@ -383,6 +383,8 @@ dialog#soru input {
 .satir.araclar-satir { gap: 16px; cursor: default; min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
 .satir.araclar-satir .metin-dugme { display: inline-flex; align-items: center; gap: 5px; padding: 8px 0; text-decoration: none; }
 .satir.araclar-satir .metin-dugme svg { width: 16px; height: 16px; }
+.satir.araclar-satir .metin-dugme.sag { margin-left: auto; }
+.araclar.sag-yasli { justify-content: flex-end; margin: 4px 4px 0; }
 .kutu.adimlar { margin-top: 10px; }
 
 /* Etiket rozeti ("İş", "Benim evim"): renk etiketten türer, bilgisayarla aynı sıra */

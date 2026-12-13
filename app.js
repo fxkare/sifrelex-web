@@ -1413,7 +1413,8 @@ function cakismaSatiri(g) {
 /** Çakışan hesabın çözüm ekranı: kayıtlar yan yana. Aynı hesapsa kullanıcı
  *  geçerli parolayı seçer, isterse yeni parola üretir ve kayıtları
  *  birleştirir; farklı hesap ya da cihazsa (evdeki ve okuldaki modem gibi)
- *  her birine bir etiket verir. */
+ *  her birine bir etiket verir. Gereksiz kayıtlar tek tek ya da hepsi
+ *  birden çöp kutusuna taşınabilir. */
 function cakisma(key) {
   const g = cakisanlar().find((x) => x.key === key);
   const kayitlar = g ? g.ids.map(kayit).filter(Boolean) : [];
@@ -1430,20 +1431,50 @@ function cakisma(key) {
   const etiketler = new Map(kayitlar.map((e, i) => [e.id, g.hints?.[i] || '']));
   const oneriler = h('datalist', { id: 'cakisma-etiketleri' }, JSON.parse(S.kasa.labels()).map((l) => h('option', { value: l })));
 
+  const hostlari = (e) => [...new Set((e.uris || []).map(webAdresi).filter(Boolean).map((u) => new URL(u).hostname))];
   const kayitBilgisi = (e) => {
-    const hostlar = [...new Set((e.uris || []).map(webAdresi).filter(Boolean).map((u) => new URL(u).hostname))];
+    const hostlar = hostlari(e);
     const degisim = e.history?.length ? `parolası ${tarih(e.history[0].changed * 1000)} tarihinde değişti` : `${tarih((e.created || e.modified) * 1000)} tarihinde eklendi`;
     const kullanim = e.last_used ? `son kullanım ${tarih(e.last_used * 1000)}` : 'hiç doldurulmadı';
     return [h('div', { class: 'deger', text: e.title }), h('div', { class: 'alt', text: [hostlar.join(', '), e.folder].filter(Boolean).join(' · ') || ' ' }), h('div', { class: 'aciklama', text: `${degisim} · ${kullanim}` })];
   };
-  const araclar = (e) => {
+  const araclar = (e, i) => {
     const site = (e.uris || []).map(webAdresi).find(Boolean);
     return h(
       'div',
       { class: 'satir araclar-satir' },
       site ? h('a', { class: 'metin-dugme', href: site, target: '_blank', rel: 'noopener noreferrer' }, ikon('dis'), 'Sitede aç') : null,
       h('button', { type: 'button', class: 'metin-dugme', onclick: () => ayrinti(e.id) }, ikon('kalem'), 'Kaydı aç'),
+      h('button', { type: 'button', class: 'metin-dugme tehlike sag', 'aria-label': `${i + 1}. kaydı sil`, onclick: () => tekSil(e, i) }, ikon('cop'), 'Sil'),
     );
+  };
+
+  // Silme: kayıtlar çöp kutusuna gider. Hesap hâlâ çakışıyorsa ekran kalır;
+  // tek kayıt kaldıysa sıradaki hesaba, o da yoksa kalan kayda geçilir.
+  const sildiktenSonra = (silinen) => {
+    const kalanlar = cakisanlar();
+    if (kalanlar.some((x) => x.key === key)) return cakisma(key);
+    if (kalanlar.length) return cakisma(kalanlar[0].key);
+    // Kalan kayıt çöp kutusunda değil: masaüstündeki gibi «Tümü»ne dönülür
+    if (S.suzgec.t === 'cakisma' || S.suzgec.t === 'cop') S.suzgec = { t: 'hepsi' };
+    const kalan = kayitlar.find((x) => !silinen.includes(x.id));
+    return kalan ? ayrinti(kalan.id) : liste();
+  };
+  const tekSil = async (e, i) => {
+    const ayirt = [`${i + 1}. kayıt`, e.label, e.username, ...hostlari(e)].filter(Boolean).join(' · ');
+    if (!(await sor('Çöp kutusuna taşınsın mı?', `“${e.title}” (${ayirt}) çöp kutusuna taşınacak. Oradan geri yükleyebilirsiniz.`, { evet: 'Taşı', tehlike: true }))) return;
+    if (!(await degistir((k) => k.trash(e.id), 'Silinemedi'))) return;
+    bildir(`“${e.title}” çöp kutusuna taşındı.`);
+    sildiktenSonra([e.id]);
+  };
+  const hepsiniSil = async () => {
+    const n = kayitlar.length;
+    if (!(await sor(`${n} kayıt çöp kutusuna taşınsın mı?`, `“${g.site} · ${g.username || 'kullanıcı adı yok'}” için kayıtların hepsi çöp kutusuna taşınacak. Oradan geri yükleyebilirsiniz.`, { evet: 'Hepsini taşı', tehlike: true }))) return;
+    // Tek kayıtta: kasa bir kez yazılır
+    const r = await degistir((k) => kayitlar.filter((e) => k.trash(e.id)).length, 'Silinemedi');
+    if (!r) return;
+    bildir(`${r.sonuc} kayıt çöp kutusuna taşındı.`);
+    sildiktenSonra(kayitlar.map((e) => e.id));
   };
   const parolaSatiri = (e, i) => {
     const ayni = farkli ? kayitlar.slice(0, i).findIndex((x) => x.password === e.password) : -1;
@@ -1457,7 +1488,7 @@ function cakisma(key) {
     });
     return [
       h('div', { class: 'grup-baslik', text: `${i + 1}. kayıt` }),
-      h('div', { class: 'grup' }, h('label', { class: 'satir secenek' }, radyo, h('div', { class: 'govde' }, kayitBilgisi(e))), parolaSatiri(e, i), araclar(e)),
+      h('div', { class: 'grup' }, h('label', { class: 'satir secenek' }, radyo, h('div', { class: 'govde' }, kayitBilgisi(e))), parolaSatiri(e, i), araclar(e, i)),
     ];
   };
 
@@ -1483,7 +1514,7 @@ function cakisma(key) {
       etiketler.set(e.id, girdi.value);
       etiketDenetle();
     });
-    return [h('div', { class: 'grup-baslik', text: `${i + 1}. kayıt` }), h('div', { class: 'grup' }, h('div', { class: 'satir' }, h('div', { class: 'govde' }, kayitBilgisi(e))), parolaSatiri(e, i), alan('Etiket', girdi), araclar(e))];
+    return [h('div', { class: 'grup-baslik', text: `${i + 1}. kayıt` }), h('div', { class: 'grup' }, h('div', { class: 'satir' }, h('div', { class: 'govde' }, kayitBilgisi(e))), parolaSatiri(e, i), alan('Etiket', girdi), araclar(e, i))];
   };
   const etiketleriKaydet = async () => {
     if (!etiketDenetle()) return bildir('Etiketler birbirinden farklı olmalı.');
@@ -1602,6 +1633,7 @@ function cakisma(key) {
           : `Bu hesap için ${kayitlar.length} kayıt var; parolaları aynı. Tek kayıtta birleştirmek listeyi sadeleştirir.`,
       ),
     ),
+    h('div', { class: 'araclar sag-yasli' }, h('button', { type: 'button', class: 'metin-dugme tehlike', onclick: hepsiniSil }, ikon('cop'), `Tümünü sil (${kayitlar.length} kayıt)`)),
     h('h2', { class: 'adim-baslik', text: g.local ? 'Bunlar aynı cihaz mı?' : 'Bunlar aynı hesap mı?' }),
     g.local ? h('p', { class: 'grup-not ust', text: `${g.site} yerel ağdaki bir cihazın adresi: her evde, işte, okulda başka bir cihaza (ör. modeme) çıkar; kullanıcı adı da çoğu zaman aynıdır.` }) : null,
     h(
@@ -2726,7 +2758,7 @@ function yardim(donus) {
 
       b('Kasa sağlığı'),
       p('Aramanın altındaki “Sağlık” çipi zayıf, birden çok kayıtta kullanılan ve bir yılı aşkın süredir değişmeyen parolaları, http:// ile başlayan şifresiz adresleri ve süresi dolmuş kartları listeler. Kaydı açınca sorunun ne olduğu ve ne yapılacağı yazar. Denetim telefonda yapılır; parolalar hiçbir yere gönderilmez.'),
-      p('Aynı site ve kullanıcı adı için birden çok kayıt varsa “Çakışan hesaplar” çipinde toplanır. Aynı hesapsa geçerli parolayı seçip birleştirin; farklı hesap ya da cihazsa (evdeki ve okuldaki modem gibi) “Farklı” seçeneğiyle her birine bir etiket verin: hiçbir kayıt silinmez.'),
+      p('Aynı site ve kullanıcı adı için birden çok kayıt varsa “Çakışan hesaplar” çipinde toplanır. Aynı hesapsa geçerli parolayı seçip birleştirin; farklı hesap ya da cihazsa (evdeki ve okuldaki modem gibi) “Farklı” seçeneğiyle her birine bir etiket verin: hiçbir kayıt silinmez. Gereksiz kayıtları her kaydın altındaki “Sil” ile tek tek, “Tümünü sil” ile hepsini birden çöp kutusuna taşıyabilirsiniz.'),
 
       b('Neden otomatik doldurma yok?'),
       p('iOS, başka uygulamalardaki ve Safari’deki parola alanlarını yalnız App Store’dan kurulan uygulamaların doldurmasına izin verir; web uygulamaları bunu yapamaz.'),
