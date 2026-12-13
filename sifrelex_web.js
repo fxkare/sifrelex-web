@@ -287,7 +287,9 @@ export class Kasa {
     }
     /**
      * Kasa sağlığı raporu (JSON): `{score, checked, issues: [{code, title,
-     * advice, count}], items: {kimlik: [{code, detail}]}}`
+     * advice, count}], items: {kimlik: [{code, detail}]}, conflicts: [{key,
+     * site, username, label, local, ids, passwords, detail, hints}]}`.
+     * `hints`: etiket sorulurken kayıtlara önerilecek adlar (ids sırasında).
      * @returns {string}
      */
     health() {
@@ -295,6 +297,22 @@ export class Kasa {
         let deferred1_1;
         try {
             const ret = wasm.kasa_health(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Kullanılan etiketler (JSON dizi, alfabetik)
+     * @returns {string}
+     */
+    labels() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.kasa_labels(this.__wbg_ptr);
             deferred1_0 = ret[0];
             deferred1_1 = ret[1];
             return getStringFromWasm0(ret[0], ret[1]);
@@ -475,6 +493,36 @@ export class Kasa {
         }
     }
     /**
+     * Çakışan hesabın (`key`) kayıtlarını `keep` kaydında birleştirir; öbürleri
+     * çöp kutusuna gider. `new_password` verilirse kaydın parolası o olur.
+     * Kasa yazılmaz; çağıran kaydeder. Çöpe giden kayıt sayısını döndürür.
+     * @param {string} key
+     * @param {string} keep
+     * @param {string | null} [new_password]
+     * @returns {number}
+     */
+    resolve_conflict(key, keep, new_password) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(keep, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(new_password) ? 0 : passStringToWasm0(new_password, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.kasa_resolve_conflict(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] >>> 0;
+    }
+    /**
      * Kaydı çöp kutusundan geri alır
      * @param {string} id
      * @returns {boolean}
@@ -484,6 +532,28 @@ export class Kasa {
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.kasa_restore(this.__wbg_ptr, ptr0, len0);
         return ret !== 0;
+    }
+    /**
+     * `uri` ile aynı sitedeki giriş kayıtlarının sayısı (`except` kaydı
+     * hariç). Düzenleyici etiket önerirken kullanır.
+     * @param {string} uri
+     * @param {string} except
+     * @returns {number}
+     */
+    same_site_count(uri, except) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(except, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.kasa_same_site_count(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        return ret >>> 0;
     }
     /**
      * Kaydı ekler ya da günceller; kimliğini döndürür. Telefonda
@@ -522,6 +592,21 @@ export class Kasa {
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.kasa_set_favorite(this.__wbg_ptr, ptr0, len0, val2);
         return ret !== 0;
+    }
+    /**
+     * Kayıtların etiketlerini değiştirir: JSON `[[kimlik, etiket], …]`.
+     * Kasa yazılmaz; çağıran kaydeder. Değişen kayıt sayısı.
+     * @param {string} json
+     * @returns {number}
+     */
+    set_labels(json) {
+        const ptr0 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.kasa_set_labels(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] >>> 0;
     }
     /**
      * @returns {Uint8Array}
@@ -618,7 +703,6 @@ export function duration_text(secs) {
 }
 
 /**
- * Aramada karşılaştırma için sadeleştirir (İ/ı → i, ş → s …)
  * @param {string} s
  * @returns {string}
  */
@@ -689,6 +773,18 @@ export function generate_password(length, upper, lower, digits, symbols, avoid_a
 }
 
 /**
+ * Adres yalnız yerel ağda mı geçerli (192.168.1.1'deki modem gibi)?
+ * @param {string} uri
+ * @returns {boolean}
+ */
+export function is_local_address(uri) {
+    const ptr0 = passStringToWasm0(uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.is_local_address(ptr0, len0);
+    return ret !== 0;
+}
+
+/**
  * PIN'li kasada yanlış parola/PIN iletisi mi (deneme sayacı için)?
  * @param {string} message
  * @returns {boolean}
@@ -710,6 +806,31 @@ export function keypad(shuffle) {
     var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
     return v1;
+}
+
+/**
+ * Aramada karşılaştırma için sadeleştirir (İ/ı → i, ş → s …)
+ * Etiketin rozet rengi (0..8): masaüstüyle aynı
+ * @param {string} label
+ * @returns {number}
+ */
+export function label_color(label) {
+    const ptr0 = passStringToWasm0(label, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.label_color(ptr0, len0);
+    return ret;
+}
+
+/**
+ * Etiketler birbirinden ayrı mı (JSON dizi)? Değilse kayıtlar yine çakışır.
+ * @param {string} json
+ * @returns {boolean}
+ */
+export function labels_distinct(json) {
+    const ptr0 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.labels_distinct(ptr0, len0);
+    return ret !== 0;
 }
 
 /**

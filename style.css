@@ -372,3 +372,45 @@ dialog#soru input {
 .saglik-serit { align-items: flex-start; }
 .saglik-serit .aciklama { color: inherit; opacity: 0.85; }
 .saglik-serit .bulgu + .bulgu { margin-top: 8px; }
+.saglik-ozet .metin-dugme.satir-ici { display: inline-flex; align-items: center; gap: 5px; padding: 6px 0 0; font-size: 15px; }
+.saglik-ozet .metin-dugme.satir-ici svg { width: 16px; height: 16px; }
+
+/* Çakışan hesaplar */
+.adim-baslik { font-size: 17px; font-weight: 600; margin: 22px 4px 6px; }
+.satir.secenek { align-items: flex-start; }
+.satir.secenek input[type="radio"] { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--vurgu); }
+.satir.secenek .aciklama { font-size: 13px; color: var(--soluk); line-height: 1.35; margin-top: 2px; }
+.satir.araclar-satir { gap: 16px; cursor: default; min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
+.satir.araclar-satir .metin-dugme { display: inline-flex; align-items: center; gap: 5px; padding: 8px 0; text-decoration: none; }
+.satir.araclar-satir .metin-dugme svg { width: 16px; height: 16px; }
+.kutu.adimlar { margin-top: 10px; }
+
+/* Etiket rozeti ("İş", "Benim evim"): renk etiketten türer, bilgisayarla aynı sıra */
+.etiket-rozet {
+  display: inline-block; max-width: 65%; flex-shrink: 0; padding: 1px 8px; margin-left: 6px; border-radius: 10px;
+  font-size: 13px; font-weight: 600; line-height: 18px; vertical-align: 1px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--etiket); background: color-mix(in srgb, var(--etiket) 15%, transparent);
+}
+.deger.tek.etiketli { display: flex; align-items: center; }
+.deger.tek.etiketli .baslik-metin { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.deger.tek.etiketli > svg { flex-shrink: 0; }
+.kayit-bas .etiket-rozet { max-width: 90%; margin: 0; font-size: 15px; padding: 2px 10px; line-height: 20px; }
+.renk-0 { --etiket: #0f8a7e; }
+.renk-1 { --etiket: #2563eb; }
+.renk-2 { --etiket: #7c3aed; }
+.renk-3 { --etiket: #db2777; }
+.renk-4 { --etiket: #e0592a; }
+.renk-5 { --etiket: #3f8f29; }
+.renk-6 { --etiket: #9a6a3a; }
+.renk-7 { --etiket: #5b6b82; }
+@media (prefers-color-scheme: dark) {
+  .renk-0 { --etiket: #3cc6b6; }
+  .renk-1 { --etiket: #6b9bff; }
+  .renk-2 { --etiket: #b28bff; }
+  .renk-3 { --etiket: #ff6fae; }
+  .renk-4 { --etiket: #ff8a5c; }
+  .renk-5 { --etiket: #7acb5d; }
+  .renk-6 { --etiket: #d1a06c; }
+  .renk-7 { --etiket: #9fb0c8; }
+}
