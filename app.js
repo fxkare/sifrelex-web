@@ -95,6 +95,7 @@ const IKON = {
   ek: 'M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48',
   nabiz: 'M22 12h-4l-3 9L9 3l-3 9H2',
   qr: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM6.5 6.5h.01M17.5 6.5h.01M6.5 17.5h.01',
+  zincir: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
 };
 
 /** Çizgi simge; `dolu` ise içi de boyanır (dolu yıldız) */
@@ -693,6 +694,22 @@ const SORUN_KISA = { conflict: 'Çakışma', reused: 'Aynı parola', weak: 'Zay�
 /** Çakışan hesaplar: [{ key, site, username, label, local, ids, passwords, detail, hints }] */
 const cakisanlar = () => S.saglik?.conflicts || [];
 const cakismasi = (id) => cakisanlar().find((g) => g.ids.includes(id));
+/** Birden çok hesapta kullanılan parolalar: [{ ids, accounts, detail }]; parola yazılmaz */
+const ortakParolalar = () => S.saglik?.reused || [];
+const ortakGrubu = (id) => ortakParolalar().find((g) => g.ids.includes(id));
+/** Gruptaki kayıtların listedeki özetleri (başlık sırasıyla) */
+const grupSatirlari = (g) => g.ids.map((id) => S.liste.find((r) => r.id === id)).filter(Boolean);
+/** Benzersiz başlıklar: "Banka, Forum, Posta" */
+const grupAdlari = (satirlar, haric) => {
+  const adlar = [];
+  for (const r of satirlar) {
+    if (r.id === haric) continue;
+    const t = (r.title || '').trim() || '(başlıksız)';
+    const ad = r.label ? `${t} (${r.label})` : t;
+    if (!adlar.some((a) => sx.fold(a) === sx.fold(ad))) adlar.push(ad);
+  }
+  return adlar;
+};
 /** Sağlık görünümünde sıralama: en önemli sorun önce */
 const sorunSirasi = (id) => Math.min(...sorunlar(id).map((b) => S.saglik.issues.findIndex((i) => i.code === b.code)));
 
@@ -1072,6 +1089,8 @@ function suzgecUyar(r, f = S.suzgec) {
       return sorunlar(r.id).length > 0;
     case 'cakisma':
       return !!cakismasi(r.id);
+    case 'ortak':
+      return !!ortakGrubu(r.id);
     default:
       return true;
   }
@@ -1080,7 +1099,7 @@ function suzgecUyar(r, f = S.suzgec) {
 function suzgecAdi(f = S.suzgec) {
   if (f.t === 'tur') return TURLER[f.k].cogul;
   if (f.t === 'klasor') return f.ad;
-  return { favori: 'Favoriler', klasorsuz: 'Klasörsüz', cop: 'Çöp kutusu', saglik: 'Kasa sağlığı', cakisma: 'Çakışan hesaplar' }[f.t] || 'Kayıtlar';
+  return { favori: 'Favoriler', klasorsuz: 'Klasörsüz', cop: 'Çöp kutusu', saglik: 'Kasa sağlığı', cakisma: 'Çakışan hesaplar', ortak: 'Çakışan parolalar' }[f.t] || 'Kayıtlar';
 }
 
 /** Kasada değişiklik yapar, bu cihaza yazar ve listeyi yeniler. Başarısızsa
@@ -1177,6 +1196,7 @@ function suzgecCubugu() {
     cip({ t: 'favori' }, 'Favoriler', 'yildiz'),
     cip({ t: 'saglik' }, ['Sağlık', sorunlu ? h('span', { class: 'rozet', text: String(sorunlu) }) : null], 'nabiz'),
     cakisanlar().length || S.suzgec.t === 'cakisma' ? cip({ t: 'cakisma' }, ['Çakışan hesaplar', cakisanlar().length ? h('span', { class: 'rozet', text: String(cakisanlar().length) }) : null], 'birlestir') : null,
+    ortakParolalar().length || S.suzgec.t === 'ortak' ? cip({ t: 'ortak' }, ['Çakışan parolalar', ortakParolalar().length ? h('span', { class: 'rozet', text: String(ortakParolalar().length) }) : null], 'zincir') : null,
     Object.entries(TURLER).map(([k, t]) => cip({ t: 'tur', k }, t.cogul, t.ikon)),
     S.klasorler.map((ad) => cip(klasorSuzgeci(ad), ad, 'klasor')),
     S.klasorler.length ? cip({ t: 'klasorsuz' }, 'Klasörsüz') : null,
@@ -1210,6 +1230,9 @@ function suzgecAraclari(copte) {
   if (f.t === 'saglik') return saglikOzeti();
   if (f.t === 'cakisma') {
     return h('p', { class: 'grup-not ust', text: 'Aynı site ve kullanıcı adı için birden çok kayıt. Hesaba dokunun: aynı hesapsa geçerli parolayı seçip birleştirin; farklı hesap ya da cihazsa (evdeki ve okuldaki modem gibi) her birine bir etiket verin.' });
+  }
+  if (f.t === 'ortak') {
+    return h('p', { class: 'grup-not ust', text: 'Aynı parolayı kullanan hesaplar; her satır bir parola. Satıra dokunun: o parolayı paylaşan bütün hesapları görür, her birine ayrı parola verirsiniz.' });
   }
   if (f.t === 'cop') {
     return [
@@ -1256,7 +1279,21 @@ function saglikOzeti() {
                       ikon('birlestir'),
                       'Çakışmaları gider',
                     )
-                  : null,
+                  : i.code === 'reused' && r.reused?.length
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          class: 'metin-dugme satir-ici',
+                          onclick: () => {
+                            S.suzgec = { t: 'ortak' };
+                            liste();
+                          },
+                        },
+                        ikon('zincir'),
+                        `Aynı parolayı kullananlar (${r.reused.length} parola)`,
+                      )
+                    : null,
               ),
             ),
           )
@@ -1308,6 +1345,7 @@ function bosYazisi() {
   if (f.t === 'cop') return 'Çöp kutusu boş.';
   if (f.t === 'saglik') return S.saglik?.checked ? 'Düzeltilecek bir şey yok.' : 'Denetlenecek parola ya da kart yok.';
   if (f.t === 'cakisma') return 'Çakışan hesap kalmadı.';
+  if (f.t === 'ortak') return 'Her hesabın parolası farklı.';
   if (f.t === 'favori') return 'Favori kayıt yok. Bir kaydı açıp yıldıza dokunarak favorilere ekleyin.';
   if (f.t === 'klasor') return 'Bu klasörde kayıt yok. Kaydı düzenlerken klasör seçerek taşıyabilirsiniz.';
   if (f.t === 'klasorsuz') return 'Klasörsüz kayıt yok.';
@@ -1330,6 +1368,11 @@ function listeIcerigi() {
     const gruplar = cakisanlar().filter((g) => kelimeler.every((k) => sx.fold(`${g.site} ${g.username}`).includes(k)));
     if (gruplar.length) return h('div', { class: 'grup' }, gruplar.map(cakismaSatiri));
     return h('p', { class: 'bos', text: kelimeler.length ? `“${S.sorgu.trim()}” için çakışan hesap yok.` : bosYazisi() });
+  }
+  if (S.suzgec.t === 'ortak') {
+    const gruplar = ortakParolalar().filter((g) => !kelimeler.length || grupSatirlari(g).some(bulunan));
+    if (gruplar.length) return h('div', { class: 'grup' }, gruplar.map(ortakSatiri));
+    return h('p', { class: 'bos', text: kelimeler.length ? `“${S.sorgu.trim()}” için aynı parolayı kullanan hesap yok.` : bosYazisi() });
   }
   const satirlar = S.liste.filter((r) => suzgecUyar(r) && bulunan(r));
   if (S.suzgec.t === 'saglik') satirlar.sort((a, b) => sorunSirasi(a.id) - sorunSirasi(b.id));
@@ -1407,6 +1450,91 @@ function cakismaSatiri(g) {
     avatar(g.site),
     h('div', { class: 'govde' }, baslikSatiri(g.site, g.label), h('div', { class: 'alt', text: g.username || '(kullanıcı adı yok)' }), h('div', { class: 'alt uyari-yazi', text: g.detail })),
     h('span', { class: 'ok' }, ikon('ileri')),
+  );
+}
+
+/** Çakışan parolalar görünümünde bir parola: onu kullanan hesapların adları */
+function ortakSatiri(g) {
+  const satirlar = grupSatirlari(g);
+  const ac = () => ortakParola(g.ids[0]);
+  const kullanicilar = [...new Set(satirlar.map((r) => (r.sub || '').trim()).filter(Boolean))];
+  const alt = kullanicilar.length > 1 ? `${kullanicilar[0]} +${kullanicilar.length - 1}` : kullanicilar[0] || ' ';
+  return h(
+    'div',
+    { class: 'satir avatarli dokun', role: 'button', tabindex: '0', onclick: ac, onkeydown: (e) => e.key === 'Enter' && ac() },
+    h('div', { class: 'avatar tur-ortak', 'aria-hidden': 'true' }, ikon('zincir')),
+    h('div', { class: 'govde' }, h('div', { class: 'deger tek', text: grupAdlari(satirlar).join(', ') }), h('div', { class: 'alt', text: alt }), h('div', { class: 'alt uyari-yazi', text: g.detail })),
+    h('span', { class: 'ok' }, ikon('ileri')),
+  );
+}
+
+/** Bir parolayı paylaşan hesaplar alt alta. `id`: gruptaki herhangi bir
+ *  kayıt. Parolası değişen hesap gruptan çıkar; tek hesap kalınca grup biter. */
+function ortakParola(id) {
+  S.suzgec = { t: 'ortak' };
+  const g = ortakGrubu(id);
+  const kayitlar = g ? g.ids.map(kayit).filter(Boolean) : [];
+  if (!g || kayitlar.length < 2) return liste();
+  const hostlari = (e) => [...new Set((e.uris || []).map(webAdresi).filter(Boolean).map((u) => new URL(u).hostname))];
+  const hesap = (e, i) => {
+    const site = (e.uris || []).map(webAdresi).find(Boolean);
+    const degisim = e.history?.length ? `parolası ${tarih(e.history[0].changed * 1000)} tarihinde değişti` : `${tarih((e.created || e.modified) * 1000)} tarihinde eklendi`;
+    const kullanim = e.last_used ? `son kullanım ${tarih(e.last_used * 1000)}` : 'hiç doldurulmadı';
+    const cakisan = cakismasi(e.id);
+    return [
+      h('div', { class: 'grup-baslik', text: `${i + 1}. kayıt` }),
+      h(
+        'div',
+        { class: 'grup' },
+        h(
+          'div',
+          { class: 'satir avatarli' },
+          avatar(e.title || '?'),
+          h(
+            'div',
+            { class: 'govde' },
+            baslikSatiri(e.title || '(başlıksız)', e.label),
+            h('div', { class: 'alt', text: [e.username, hostlari(e).join(', '), e.folder].filter(Boolean).join(' · ') || ' ' }),
+            h('div', { class: 'aciklama', text: `${degisim} · ${kullanim}` }),
+          ),
+        ),
+        cakisan
+          ? h(
+              'div',
+              { class: 'satir uyari-satir' },
+              ikon('uyari'),
+              h('div', { class: 'govde', text: 'Bu hesabın başka kaydı da var.' }),
+              h('button', { type: 'button', class: 'metin-dugme', onclick: () => cakisma(cakisan.key) }, ikon('birlestir'), 'Çakışmayı gider'),
+            )
+          : null,
+        h(
+          'div',
+          { class: 'satir araclar-satir' },
+          h('button', { type: 'button', class: 'metin-dugme', onclick: () => duzenle(e.id) }, ikon('zar'), 'Parolasını değiştir'),
+          site ? h('a', { class: 'metin-dugme', href: site, target: '_blank', rel: 'noopener noreferrer' }, ikon('dis'), 'Sitede aç') : null,
+          h('button', { type: 'button', class: 'metin-dugme', onclick: () => ayrinti(e.id) }, ikon('kalem'), 'Kaydı aç'),
+        ),
+      ),
+    ];
+  };
+  goster(
+    'ortak',
+    cubuk({ sol: geriDugme(suzgecAdi(), liste) }),
+    h('div', { class: 'kayit-bas' }, h('div', { class: 'avatar tur-ortak buyuk', 'aria-hidden': 'true' }, ikon('zincir')), h('h1', { text: `Aynı parolayı kullanan ${g.accounts} hesap` }), h('div', { class: 'kayit-alt', text: g.detail })),
+    h('div', { class: 'serit saglik-serit' }, ikon('uyari'), h('div', { class: 'govde', text: sorunTuru('reused')?.advice || '' })),
+    kayitlar.length > g.accounts ? h('p', { class: 'grup-not', text: `${kayitlar.length} kayıt var; bazıları aynı hesabın kopyası (aynı site ve kullanıcı adı) ve bir hesap sayılır.` }) : null,
+    h('div', { class: 'grup-baslik', text: 'Ortak parola' }),
+    h('div', { class: 'grup' }, gizliSatir('Parola', kayitlar[0].password, 'Parola')),
+    kayitlar.map(hesap).flat(),
+    h('h2', { class: 'adim-baslik', text: 'Nasıl giderilir?' }),
+    h(
+      'div',
+      { class: 'kutu adimlar' },
+      h('p', { text: '1. Önce önemli hesaplardan başlayın: e-posta ve banka. E-posta hesabınız ele geçirilirse öbür sitelerin parolası da onunla sıfırlanabilir.' }),
+      h('p', { text: '2. “Parolasını değiştir” kaydı düzenlemeye açar; zar düğmesiyle yeni bir parola üretip kopyalayın.' }),
+      h('p', { text: '3. “Sitede aç” ile siteye eski parolayla girin, hesap ayarlarından parolayı yenisiyle değiştirin; site kabul edince kaydı kaydedin.' }),
+    ),
+    h('p', { class: 'grup-not', text: 'Eski parola kaydın parola geçmişinde saklanır. Parolası değişen hesap bu listeden çıkar; tek hesap kalınca uyarı biter.' }),
   );
 }
 
@@ -2007,6 +2135,8 @@ function ayrinti(id) {
             bulgular.map((b) => {
               const t = sorunTuru(b.code);
               const grup = b.code === 'conflict' ? cakismasi(e.id) : null;
+              const ortak = b.code === 'reused' ? ortakGrubu(e.id) : null;
+              const digerleri = ortak ? grupAdlari(grupSatirlari(ortak), e.id) : [];
               return h(
                 'div',
                 { class: 'bulgu' },
@@ -2014,6 +2144,8 @@ function ayrinti(id) {
                 ` · ${b.detail}`,
                 t ? h('div', { class: 'aciklama', text: t.advice }) : null,
                 grup ? h('button', { type: 'button', onclick: () => cakisma(grup.key) }, 'Çakışmayı gider') : null,
+                digerleri.length ? h('div', { class: 'aciklama' }, h('strong', { text: 'Aynı parolayı kullananlar: ' }), digerleri.join(', ')) : null,
+                ortak ? h('button', { type: 'button', onclick: () => ortakParola(e.id) }, 'Aynı parolayı kullananları göster') : null,
               );
             }),
           ),
@@ -2759,6 +2891,7 @@ function yardim(donus) {
       b('Kasa sağlığı'),
       p('Aramanın altındaki “Sağlık” çipi zayıf, birden çok kayıtta kullanılan ve bir yılı aşkın süredir değişmeyen parolaları, http:// ile başlayan şifresiz adresleri ve süresi dolmuş kartları listeler. Kaydı açınca sorunun ne olduğu ve ne yapılacağı yazar. Denetim telefonda yapılır; parolalar hiçbir yere gönderilmez.'),
       p('Aynı site ve kullanıcı adı için birden çok kayıt varsa “Çakışan hesaplar” çipinde toplanır. Aynı hesapsa geçerli parolayı seçip birleştirin; farklı hesap ya da cihazsa (evdeki ve okuldaki modem gibi) “Farklı” seçeneğiyle her birine bir etiket verin: hiçbir kayıt silinmez. Gereksiz kayıtları her kaydın altındaki “Sil” ile tek tek, “Tümünü sil” ile hepsini birden çöp kutusuna taşıyabilirsiniz.'),
+      p('Aynı parola birden çok hesapta kullanılıyorsa “Çakışan parolalar” çipinde toplanır. Her satır bir parolayı temsil eder ve onu kullanan hesapların adlarını gösterir; parolanın kendisi listede yazmaz. Satıra dokunun: o parolayı paylaşan hesaplar alt alta görünür. “Parolasını değiştir” ile kayda yeni parola üretin, “Sitede aç” ile sitede de değiştirip kaydedin. Parolası değişen hesap listeden çıkar.'),
 
       b('Neden otomatik doldurma yok?'),
       p('iOS, başka uygulamalardaki ve Safari’deki parola alanlarını yalnız App Store’dan kurulan uygulamaların doldurmasına izin verir; web uygulamaları bunu yapamaz.'),

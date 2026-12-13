@@ -288,8 +288,10 @@ export class Kasa {
     /**
      * Kasa sağlığı raporu (JSON): `{score, checked, issues: [{code, title,
      * advice, count}], items: {kimlik: [{code, detail}]}, conflicts: [{key,
-     * site, username, label, local, ids, passwords, detail, hints}]}`.
+     * site, username, label, local, ids, passwords, detail, hints}], reused:
+     * [{ids, accounts, detail}]}`.
      * `hints`: etiket sorulurken kayıtlara önerilecek adlar (ids sırasında).
+     * `reused`: aynı parolayı kullanan hesaplar; parolanın kendisi yazılmaz.
      * @returns {string}
      */
     health() {

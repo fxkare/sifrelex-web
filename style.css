@@ -296,6 +296,7 @@ dialog#soru p { font-size: 15px; margin: 0 0 16px; color: var(--soluk); white-sp
 .avatar.tur-note { background: #b7791f; }
 .avatar.tur-card { background: #2f855a; }
 .avatar.tur-identity { background: #6b46c1; }
+.avatar.tur-ortak { background: #c05621; }
 .kayit-alt { color: var(--soluk); font-size: 15px; }
 .yildiz { width: 14px; height: 14px; color: #e6a817; vertical-align: -1px; margin-left: 5px; }
 .yildiz-dugme[aria-pressed="true"] { color: #e6a817; }
@@ -372,6 +373,11 @@ dialog#soru input {
 .saglik-serit { align-items: flex-start; }
 .saglik-serit .aciklama { color: inherit; opacity: 0.85; }
 .saglik-serit .bulgu + .bulgu { margin-top: 8px; }
+.satir.uyari-satir { color: #b86e0c; }
+.satir.uyari-satir > svg { width: 20px; height: 20px; }
+.satir.uyari-satir .metin-dugme { display: inline-flex; align-items: center; gap: 5px; padding: 6px 0; white-space: nowrap; }
+.satir.uyari-satir .metin-dugme svg { width: 16px; height: 16px; }
+@media (prefers-color-scheme: dark) { .satir.uyari-satir { color: #f0a640; } }
 .saglik-ozet .metin-dugme.satir-ici { display: inline-flex; align-items: center; gap: 5px; padding: 6px 0 0; font-size: 15px; }
 .saglik-ozet .metin-dugme.satir-ici svg { width: 16px; height: 16px; }
 
