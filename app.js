@@ -30,6 +30,8 @@ const S = {
   ayar: structuredClone(VARSAYILAN),
   liste: [],
   klasorler: [],
+  /** Başlıkların masaüstünde seçilen simge ve renkleri: { anahtar: { icon, color } } */
+  stiller: {},
   /** Kasa sağlığı raporu: { score, checked, issues: [{code, title, advice, count}], items: { id: [{code, detail}] } } */
   saglik: null,
   /** Liste süzgeci: { t: 'hepsi' | 'favori' | 'tur' (k) | 'klasor' (ad, anahtar) | 'klasorsuz' | 'cop' } */
@@ -404,6 +406,7 @@ function kasayiKapat() {
   }
   S.liste = [];
   S.klasorler = [];
+  S.stiller = {};
   S.saglik = null;
   S.suzgec = { t: 'hepsi' };
   S.sorgu = '';
@@ -677,6 +680,7 @@ function listeyiYenile() {
   S.liste = JSON.parse(S.kasa.list()).sort((a, b) => a.title.localeCompare(b.title, 'tr', { sensitivity: 'base' }));
   for (const r of S.liste) r.klasorAnahtari = r.folder.trim() ? sx.fold(r.folder.trim()) : '';
   S.klasorler = JSON.parse(S.kasa.folders());
+  S.stiller = JSON.parse(S.kasa.styles());
   S.saglik = JSON.parse(S.kasa.health());
   // Seçili klasör silindiyse ya da adı değiştiyse tüm kayıtlara dönülür
   if (S.suzgec.t === 'klasor' && !S.klasorler.some((k) => sx.fold(k) === S.suzgec.anahtar)) S.suzgec = { t: 'hepsi' };
@@ -1070,6 +1074,24 @@ const TURLER = {
 };
 
 const klasorSuzgeci = (ad) => ({ t: 'klasor', ad, anahtar: sx.fold(ad.trim()) });
+
+/** Türlerin varsayılan renkleri (masaüstündeki sol paneldeki gibi) */
+const TUR_RENK = { login: '#3c78e1', note: '#cd961e', card: '#37a055', identity: '#915fd7' };
+/** Tür başlıklarının simge anahtarları (vault::Kind::style_key) */
+const TUR_ANAHTAR = { login: 'tur:giris', note: 'tur:not', card: 'tur:kart', identity: 'tur:kimlik' };
+
+/** Tür ve klasör çiplerinin rengi: masaüstünde seçilen ya da varsayılan.
+ *  { sinif } (etiket paleti) ya da { renk } döner; diğer çiplerde null.
+ *  Renk style özniteliğiyle değil CSSOM ile verilir: CSP satır içi stile izin vermez. */
+function cipRengi(f) {
+  const anahtar = f.t === 'tur' ? TUR_ANAHTAR[f.k] : f.t === 'klasor' ? 'klasor:' + f.anahtar : f.t === 'klasorsuz' ? 'klasorsuz' : null;
+  if (!anahtar) return null;
+  const secilen = S.stiller?.[anahtar]?.color || '';
+  if (/^#[0-9a-f]{6}$/i.test(secilen)) return { renk: secilen };
+  if (f.t === 'tur') return { renk: TUR_RENK[f.k] };
+  if (f.t === 'klasor') return { sinif: `renk-${sx.label_color(f.ad)}` };
+  return { renk: '#7d828c' };
+}
 const ayniSuzgec = (a, b) => a.t === b.t && a.k === b.k && a.ad === b.ad;
 
 /** Satır (liste özeti) süzgece uyuyor mu? Çöp kutusu yalnız silinenleri, diğerleri yalnız yerindekileri gösterir. */
@@ -1172,12 +1194,13 @@ function liste() {
 
 /** Aramanın altındaki yatay süzgeç çipleri */
 function suzgecCubugu() {
-  const cip = (f, yazi, ik) =>
-    h(
+  const cip = (f, yazi, ik) => {
+    const renk = cipRengi(f);
+    const dugme = h(
       'button',
       {
         type: 'button',
-        class: 'cip',
+        class: renk ? `cip renkli ${renk.sinif || ''}`.trim() : 'cip',
         'aria-pressed': String(ayniSuzgec(f, S.suzgec)),
         onclick: () => {
           S.suzgec = f;
@@ -1187,6 +1210,9 @@ function suzgecCubugu() {
       ik ? ikon(ik, f.t === 'favori') : null,
       yazi,
     );
+    if (renk?.renk) dugme.style.setProperty('--etiket', renk.renk);
+    return dugme;
+  };
   const copte = S.liste.some((r) => r.deleted);
   const sorunlu = Object.keys(S.saglik?.items || {}).length;
   return h(
@@ -1199,7 +1225,7 @@ function suzgecCubugu() {
     ortakParolalar().length || S.suzgec.t === 'ortak' ? cip({ t: 'ortak' }, ['Çakışan parolalar', ortakParolalar().length ? h('span', { class: 'rozet', text: String(ortakParolalar().length) }) : null], 'zincir') : null,
     Object.entries(TURLER).map(([k, t]) => cip({ t: 'tur', k }, t.cogul, t.ikon)),
     S.klasorler.map((ad) => cip(klasorSuzgeci(ad), ad, 'klasor')),
-    S.klasorler.length ? cip({ t: 'klasorsuz' }, 'Klasörsüz') : null,
+    S.klasorler.length ? cip({ t: 'klasorsuz' }, 'Klasörsüz', 'klasor') : null,
     copte || S.suzgec.t === 'cop' ? cip({ t: 'cop' }, 'Çöp kutusu', 'cop') : null,
     h(
       'button',

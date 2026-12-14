@@ -611,6 +611,25 @@ export class Kasa {
         return ret[0] >>> 0;
     }
     /**
+     * Başlıkların masaüstünde seçilen simge ve renkleri (JSON nesne:
+     * { anahtar: { icon, color } }; anahtar "tur:giris", "klasor:<ad>",
+     * "klasorsuz" …). Varsayılandakiler yer almaz. Telefon renkleri tür ve
+     * klasör çiplerinde kullanır.
+     * @returns {string}
+     */
+    styles() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.kasa_styles(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * @returns {Uint8Array}
      */
     to_bytes() {
