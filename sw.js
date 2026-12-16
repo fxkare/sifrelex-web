@@ -2,7 +2,7 @@
 // sonra internet olmadan da çalışır. Kasa burada değil, IndexedDB'de durur.
 // SURUM, derle-web.cmd'nin dosyaların özetinden ürettiği değerdir: dosyalar
 // değişince yeni önbellek kurulur, eskisi silinir.
-const SURUM = 'f5b3ab0ad68c';
+const SURUM = '13a234c82b53';
 const ONBELLEK = 'sifrelex-' + SURUM;
 const DOSYALAR = [
   './',

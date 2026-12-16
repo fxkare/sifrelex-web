@@ -418,6 +418,7 @@ function kasayiKapat() {
 
 function kilitle(neden) {
   soruyuKapat?.(false);
+  paletiKapat?.();
   kasayiKapat();
   if (S.bayt) kilitEkrani(neden);
   else karsilama();
@@ -2860,14 +2861,57 @@ const RENK_ALANLARI = [
   ['kart_yazi', 'Kart yazısı'],
 ];
 
-/** Hazır renk takımları; yazı renkleri zemine göre otomatik seçilir */
+/** Hazır renk takımları (sayfa, kart ve üst çubuk zemini): açıklar,
+ *  renkliler, koyular. Yazı renkleri zemine göre otomatik seçilir. */
 const HAZIR_RENKLER = [
-  ['Tema (varsayılan)', {}],
-  ['Gece laciverti', { zemin: '#0e1628', kart: '#18233a', cubuk: '#0e1628' }],
-  ['Siyah', { zemin: '#000000', kart: '#1c1c1e', cubuk: '#000000' }],
+  ['Tema', {}],
   ['Açık', { zemin: '#f2f2f7', kart: '#ffffff', cubuk: '#f2f2f7' }],
   ['Krem', { zemin: '#f4efe1', kart: '#fffaf0', cubuk: '#f4efe1' }],
+  ['Şeftali', { zemin: '#ffedd5', kart: '#fff7ed', cubuk: '#ffedd5' }],
+  ['Pembe', { zemin: '#fce7f3', kart: '#fdf2f8', cubuk: '#fce7f3' }],
+  ['Lavanta', { zemin: '#ede9fe', kart: '#f5f3ff', cubuk: '#ede9fe' }],
+  ['Buz mavisi', { zemin: '#e0f2fe', kart: '#f0f9ff', cubuk: '#e0f2fe' }],
+  ['Nane', { zemin: '#dcfce7', kart: '#f0fdf4', cubuk: '#dcfce7' }],
+  ['Kurşun', { zemin: '#94a3b8', kart: '#f1f5f9', cubuk: '#64748b' }],
+  ['Deniz yeşili', { zemin: '#0d9488', kart: '#f0fdfa', cubuk: '#0f766e' }],
+  ['Mavi', { zemin: '#2563eb', kart: '#eff6ff', cubuk: '#1d4ed8' }],
+  ['Menekşe', { zemin: '#7c3aed', kart: '#f5f3ff', cubuk: '#6d28d9' }],
+  ['Lacivert', { zemin: '#1e3a8a', kart: '#1e40af', cubuk: '#172554' }],
+  ['Gece laciverti', { zemin: '#0e1628', kart: '#18233a', cubuk: '#0e1628' }],
+  ['Arduvaz', { zemin: '#334155', kart: '#475569', cubuk: '#1e293b' }],
+  ['Antrasit', { zemin: '#262626', kart: '#404040', cubuk: '#171717' }],
+  ['Siyah', { zemin: '#000000', kart: '#1c1c1e', cubuk: '#000000' }],
+  ['Bordo', { zemin: '#7f1d1d', kart: '#991b1b', cubuk: '#450a0a' }],
+  ['Patlıcan', { zemin: '#4c1d95', kart: '#5b21b6', cubuk: '#2e1065' }],
+  ['Orman yeşili', { zemin: '#14532d', kart: '#166534', cubuk: '#052e16' }],
 ];
+
+/** Paletin sütunları (renk tonu) ve satırları (açıktan koyuya); masaüstündekiyle aynı */
+const PALET_TONLARI = ['Gri', 'Kırmızı', 'Turuncu', 'Sarı', 'Yeşil', 'Turkuaz', 'Gök mavisi', 'Mavi', 'Lacivert', 'Mor', 'Pembe'];
+const PALET_ACIKLIK = ['çok açık', 'açık', 'orta açık', 'orta', 'koyu', 'çok koyu'];
+const PALET = [
+  ['#f8fafc', '#fef2f2', '#fff7ed', '#fffbeb', '#f0fdf4', '#f0fdfa', '#f0f9ff', '#eff6ff', '#eef2ff', '#faf5ff', '#fdf2f8'],
+  ['#e2e8f0', '#fecaca', '#fed7aa', '#fde68a', '#bbf7d0', '#99f6e4', '#bae6fd', '#bfdbfe', '#c7d2fe', '#e9d5ff', '#fbcfe8'],
+  ['#94a3b8', '#f87171', '#fb923c', '#fbbf24', '#4ade80', '#2dd4bf', '#38bdf8', '#60a5fa', '#818cf8', '#c084fc', '#f472b6'],
+  ['#475569', '#dc2626', '#ea580c', '#d97706', '#16a34a', '#0d9488', '#0284c7', '#2563eb', '#4f46e5', '#9333ea', '#db2777'],
+  ['#1e293b', '#991b1b', '#9a3412', '#92400e', '#166534', '#115e59', '#075985', '#1e40af', '#3730a3', '#6b21a8', '#9d174d'],
+  ['#020617', '#450a0a', '#431407', '#451a03', '#052e16', '#042f2e', '#082f49', '#172554', '#1e1b4b', '#3b0764', '#500724'],
+];
+/** Beyazdan siyaha gri tonlar */
+const PALET_GRILER = ['#ffffff', '#f5f5f5', '#e5e5e5', '#d4d4d4', '#a3a3a3', '#737373', '#525252', '#404040', '#262626', '#171717', '#000000'];
+
+/** Öğeye stil özellikleri atar. Sayfanın güvenlik kuralı (CSP) satır içi
+ *  `style` niteliğini engeller; özellikler bu yüzden doğrudan atanır. */
+function stil(e, ozellikler) {
+  for (const [k, v] of Object.entries(ozellikler)) e.style.setProperty(k, v);
+  return e;
+}
+
+/** '#rrggbb' ya da 'rrggbb'; başka biçimde null */
+function renkKodu(s) {
+  const x = '#' + s.trim().replace(/^#/, '').toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(x) ? x : null;
+}
 
 const RENK_DEGISKENLERI = [
   '--zemin', '--kart', '--yazi', '--soluk', '--cizgi', '--vurgu', '--vurgu-acik', '--tehlike', '--giris',
@@ -2957,24 +3001,134 @@ function gorunusUygula() {
   return r;
 }
 
+/** Açık palet sayfasını kapatır (kilitlenirken) */
+let paletiKapat = null;
+
+/** Palet: 11 renk tonunun açıktan koyuya 6 kademesi, gri tonlar, serbest
+ *  renk (telefonun renk seçicisi) ve renk kodu. Alttan açılan bir sayfadır;
+ *  seçilen renk arkadaki sayfaya hemen uygulanır. `deger`: '#rrggbb' ya da
+ *  null (varsayılan renk, adı `sifirAd`); `gercek()`: o an görünen renk;
+ *  `degisti(renk, kalici)`: kalici değilse (sürüklerken) kaydedilmez. */
+function paletAc({ baslik, deger, sifirAd, gercek, degisti }) {
+  paletiKapat?.();
+  let secili = deger;
+  let kaydedilmedi = false;
+  const hucreler = [];
+  const hucre = (renk, ad) => {
+    const b = stil(h('button', { type: 'button', class: 'palet-hucre', title: `${ad} · ${renk}`, 'aria-label': `${ad}, ${renk}`, onclick: () => sec(renk, true) }), { background: renk, '--halka': otomatikYazi(renk) });
+    b.dataset.renk = renk;
+    hucreler.push(b);
+    return b;
+  };
+  const griAdi = (j) => (j === 0 ? 'Beyaz' : j === PALET_GRILER.length - 1 ? 'Siyah' : `Gri ${j}`);
+  const serbest = h('input', { type: 'color', 'aria-label': 'Serbest renk' });
+  const kod = h('input', { type: 'text', class: 'palet-kod', maxlength: '7', placeholder: '#rrggbb', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', 'aria-label': 'Renk kodu' });
+  const sifir = h('button', { type: 'button', class: 'palet-sifir', onclick: () => sec(null, true) }, ikon('yenile'), sifirAd);
+  const isaretle = () => {
+    for (const b of hucreler) b.setAttribute('aria-pressed', String(b.dataset.renk === secili));
+    sifir.setAttribute('aria-pressed', String(secili == null));
+    serbest.value = secili || gercek();
+    if (document.activeElement !== kod) {
+      kod.value = secili || '';
+      kod.classList.remove('hatali');
+    }
+  };
+  const sec = (renk, kalici) => {
+    secili = renk;
+    kaydedilmedi = !kalici;
+    degisti(renk, kalici);
+    isaretle();
+  };
+  serbest.addEventListener('input', () => sec(serbest.value, false));
+  serbest.addEventListener('change', () => sec(serbest.value, true));
+  kod.addEventListener('input', () => {
+    const v = renkKodu(kod.value);
+    kod.classList.toggle('hatali', !v && kod.value.trim() !== '');
+    if (v) sec(v, false);
+  });
+  kod.addEventListener('change', () => {
+    const v = renkKodu(kod.value);
+    if (v) sec(v, true);
+  });
+  kod.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      kod.blur();
+    }
+  });
+  const d = h(
+    'dialog',
+    { class: 'palet', 'aria-label': baslik },
+    h('div', { class: 'palet-ust' }, h('h2', { text: baslik }), h('button', { type: 'button', class: 'metin-dugme kalin', text: 'Tamam', onclick: () => kapat() })),
+    sifir,
+    h('div', { class: 'palet-baslik', text: 'Palet' }),
+    h('div', { class: 'palet-izgara' }, PALET.map((satir, i) => satir.map((x, j) => hucre(x, `${PALET_TONLARI[j]}, ${PALET_ACIKLIK[i]}`)))),
+    h('div', { class: 'palet-izgara griler' }, PALET_GRILER.map((x, j) => hucre(x, griAdi(j)))),
+    h('div', { class: 'palet-baslik', text: 'Serbest renk ya da renk kodu' }),
+    h('div', { class: 'palet-alt' }, h('label', { class: 'palet-serbest' }, serbest, h('span', { text: 'Renk seçici' })), kod),
+  );
+  const kapat = () => {
+    if (!d.open) return;
+    if (kaydedilmedi) degisti(secili, true);
+    paletiKapat = null;
+    d.close();
+    d.remove();
+  };
+  d.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    kapat();
+  });
+  // Sayfanın dışına (karartılmış alana) dokununca kapanır
+  d.addEventListener('click', (e) => {
+    const r = d.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) kapat();
+  });
+  document.body.append(d);
+  paletiKapat = kapat;
+  isaretle();
+  d.showModal();
+}
+
 /** Ayarlar › Yazı ve renkler. Değişiklikler sayfaya hemen yansır ve kaydedilir. */
 function gorunusEkrani() {
   const g = S.ayar.gorunus;
   const kaydet = () => ayarKaydet().catch((e) => bildir(`Kaydedilemedi: ${e.message}`));
-  const girdiler = {};
+  const carklar = {};
   const sifirlar = {};
+  let gercek = {};
   const not = h('p', { class: 'grup-not' });
   const hazirIndeks = () => HAZIR_RENKLER.findIndex(([, r]) => RENK_ALANLARI.every(([k]) => (r[k] || null) === (g[k] || null)));
-  const hazir = h('select', { class: 'secim', 'aria-label': 'Hazır renkler' });
+  const hazir = h('div', { class: 'grup hazir-izgara', role: 'group', 'aria-label': 'Hazır renkler' });
+  /** Hazır takımın küçük önizlemesi: üst çubuk, sayfa ve bir kart */
+  const hazirKutu = ([ad, r], secili) => {
+    const tema = koyuTema.matches ? TEMA.koyu : TEMA.acik;
+    const z = r.zemin || tema.zemin;
+    const k = r.kart || tema.kart;
+    return h(
+      'button',
+      {
+        type: 'button',
+        class: 'hazir',
+        'aria-pressed': String(secili),
+        onclick: () => {
+          for (const [a] of RENK_ALANLARI) g[a] = r[a] || null;
+          yenile();
+          kaydet();
+        },
+      },
+      stil(h('span', { class: 'hazir-onizleme' }, stil(h('span', { class: 'hazir-cubuk' }), { background: r.cubuk || z }), stil(h('span', { class: 'hazir-kart' }, stil(h('span'), { background: otomatikYazi(k) })), { background: k })), { background: z }),
+      h('span', { class: 'hazir-ad', text: ad }),
+    );
+  };
   const yenile = () => {
     const r = gorunusUygula();
-    const gercek = { cubuk: r.cubuk.zemin, cubuk_yazi: r.cubuk.yazi, zemin: r.sayfa.zemin, yazi: r.sayfa.yazi, kart: r.kart.zemin, kart_yazi: r.kart.yazi };
+    gercek = { cubuk: r.cubuk.zemin, cubuk_yazi: r.cubuk.yazi, zemin: r.sayfa.zemin, yazi: r.sayfa.yazi, kart: r.kart.zemin, kart_yazi: r.kart.yazi };
     for (const [k] of RENK_ALANLARI) {
-      if (document.activeElement !== girdiler[k]) girdiler[k].value = g[k] || gercek[k];
+      carklar[k].style.background = g[k] || gercek[k];
       sifirlar[k].hidden = !g[k];
     }
     const i = hazirIndeks();
-    hazir.replaceChildren(...HAZIR_RENKLER.map(([ad], j) => h('option', { value: String(j), text: ad, selected: j === i })), i < 0 ? h('option', { value: '-1', text: 'Özel', selected: true }) : null);
+    hazir.replaceChildren(...HAZIR_RENKLER.map((t, j) => hazirKutu(t, j === i)));
     const oranlar = [['Üst çubuk', r.cubuk], ['Sayfa', r.sayfa], ['Kartlar', r.kart]].map(([ad, p]) => [ad, karsitlik(p.yazi, p.zemin)]);
     const zor = oranlar.filter(([, o]) => o < 4.5);
     not.classList.toggle('zor-okunur', zor.length > 0);
@@ -2984,25 +3138,31 @@ function gorunusEkrani() {
         ? `${zor.map(([ad]) => ad).join(', ')}: yazı zeminde zor okunur (en az 4,5:1 önerilir). Yazı rengini “Otomatik”e döndürün ya da başka bir renk seçin.`
         : 'Yazı rengi seçilmezse zemine göre okunaklı bir renk kullanılır.');
   };
-  hazir.addEventListener('change', () => {
-    const r = HAZIR_RENKLER[Number(hazir.value)]?.[1];
-    if (!r) return;
-    for (const [k] of RENK_ALANLARI) g[k] = r[k] || null;
-    yenile();
-    kaydet();
-  });
   const renkSatiri = ([k, ad]) => {
     const yaziMi = k.endsWith('yazi');
-    const girdi = h('input', { type: 'color', 'aria-label': ad });
-    girdi.addEventListener('input', () => {
-      g[k] = girdi.value;
-      yenile();
-    });
-    girdi.addEventListener('change', () => {
-      g[k] = girdi.value;
-      yenile();
-      kaydet();
-    });
+    const cark = h('span', { class: 'cark-ic' });
+    const palet = h(
+      'button',
+      {
+        type: 'button',
+        class: 'palet-dugme',
+        'aria-label': `${ad}: paletten seç`,
+        onclick: () =>
+          paletAc({
+            baslik: ad,
+            deger: g[k],
+            sifirAd: yaziMi ? 'Otomatik (zemine göre)' : 'Temanın rengi',
+            gercek: () => gercek[k],
+            degisti: (renk, kalici) => {
+              g[k] = renk;
+              yenile();
+              if (kalici) kaydet();
+            },
+          }),
+      },
+      h('span', { class: 'cark' }, cark),
+      'Seç',
+    );
     const sifirla = h('button', {
       type: 'button',
       class: 'metin-dugme',
@@ -3014,9 +3174,9 @@ function gorunusEkrani() {
         kaydet();
       },
     });
-    girdiler[k] = girdi;
+    carklar[k] = cark;
     sifirlar[k] = sifirla;
-    return h('div', { class: 'satir' }, h('div', { class: 'govde', text: ad }), h('span', { class: 'renk-sec' }, sifirla, girdi));
+    return h('div', { class: 'satir' }, h('div', { class: 'govde', text: ad }), h('span', { class: 'renk-sec' }, sifirla, palet));
   };
   const satir = (sol, sag) => h('div', { class: 'satir' }, h('div', { class: 'govde' }, sol), sag);
   const varsayilan = async () => {
@@ -3045,8 +3205,11 @@ function gorunusEkrani() {
       }, 'Yazı boyutu')),
     ),
     h('p', { class: 'grup-not', text: 'Bütün ekranlara uygulanır.' }),
-    h('div', { class: 'grup-baslik', text: 'Renkler' }),
-    h('div', { class: 'grup' }, satir('Hazır renkler', hazir), RENK_ALANLARI.map(renkSatiri)),
+    h('div', { class: 'grup-baslik', text: 'Hazır renkler' }),
+    hazir,
+    h('p', { class: 'grup-not', text: 'Seçili takım çerçeveyle gösterilir; hiçbiri çerçeveli değilse aşağıda kendi renklerinizi seçmişsinizdir.' }),
+    h('div', { class: 'grup-baslik', text: 'Bölümlerin renkleri' }),
+    h('div', { class: 'grup' }, RENK_ALANLARI.map(renkSatiri)),
     not,
     h('div', { class: 'grup-baslik', text: ' ' }),
     h('div', { class: 'grup' }, h('button', { type: 'button', class: 'satir vurgulu', onclick: varsayilan }, h('div', { class: 'govde', text: 'Görünümü varsayılana döndür' }))),
@@ -3132,6 +3295,10 @@ function yardim(donus) {
       b('Dosya ekleri'),
       p('Kaydı açıp “Dosya ekle”ye dokunun ve Dosyalar’dan ya da Fotoğraflar’dan seçin (pasaport taraması, sözleşme, kurtarma kodları …). Ek kasada şifreli durur ve bilgisayardaki sifrelex’te de görünür. Bir ek en çok 5 MB, kasadaki eklerin toplamı en çok 25 MB olabilir.'),
       p('Eke dokununca paylaşma sayfası açılır. “Dosyalar’a Kaydet” ile çıkardığınız kopya şifresizdir; işiniz bitince silin.'),
+
+      b('Yazı ve renkler'),
+      p('Ayarlar › Yazı ve renkler’de yazının kalınlığını ve boyutunu, üst çubuğun, sayfanın ve kartların zemin ve yazı renklerini seçersiniz. “Hazır renkler”deki takımlardan birine dokunmak üç zemini birden değiştirir; açık, renkli ve koyu takımlar var.'),
+      p('Bir bölümün rengini tek tek değiştirmek için yanındaki renk çarklı “Seç” düğmesine dokunun. Açılan palette 11 renk tonunun açıktan koyuya altı kademesi ve gri tonlar bulunur; “Renk seçici” ile istediğiniz rengi seçebilir ya da #1d4ed8 gibi bir renk kodu yazabilirsiniz. Yazı rengi seçilmezse zemine göre okunaklı bir renk kullanılır; karşıtlık düşükse ekranın altında kırmızı bir uyarı çıkar.'),
 
       b('Kasa sağlığı'),
       p('Aramanın altındaki “Sağlık” çipi zayıf, birden çok kayıtta kullanılan ve bir yılı aşkın süredir değişmeyen parolaları, http:// ile başlayan şifresiz adresleri ve süresi dolmuş kartları listeler. Kaydı açınca sorunun ne olduğu ve ne yapılacağı yazar. Denetim telefonda yapılır; parolalar hiçbir yere gönderilmez.'),
