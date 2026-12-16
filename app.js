@@ -15,6 +15,9 @@ const VARSAYILAN = {
   uretec: { uzunluk: 20, buyuk: true, kucuk: true, rakam: true, simge: true, benzer: true },
   kelime: { sayi: 5, ayrac: '-', buyuk: true, rakam: true, turkce: false },
   uretec_kip: 'karakter',
+  /** Ayarlar › Yazı ve renkler: kalınlık (400/600/700), yazı boyutu (px) ve
+   *  bölümlerin renkleri ('#rrggbb'; null = temanın rengi ya da otomatik) */
+  gorunus: { kalinlik: 700, boyut: 17, zemin: null, yazi: null, kart: null, kart_yazi: null, cubuk: null, cubuk_yazi: null },
 };
 const FACE_ID_ADI = 'Face ID';
 
@@ -98,6 +101,7 @@ const IKON = {
   nabiz: 'M22 12h-4l-3 9L9 3l-3 9H2',
   qr: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM6.5 6.5h.01M17.5 6.5h.01M6.5 17.5h.01',
   zincir: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
+  harf: 'M4 7V4h16v3M9 20h6M12 4v16',
 };
 
 /** Çizgi simge; `dolu` ise içi de boyanır (dolu yıldız) */
@@ -2817,6 +2821,8 @@ function ayarlar() {
       ),
     ),
     h('p', { class: 'grup-not', text: 'Kasa, bu süre boyunca dokunulmazsa ya da uygulama bu süre arka planda kalırsa kilitlenir. iOS panoyu uygulama arka plandayken temizletmez; süre dolduysa sifrelex’e döndüğünüzde temizlenir.' }),
+    h('div', { class: 'grup-baslik', text: 'Görünüm' }),
+    h('div', { class: 'grup' }, dugmeSatiri('harf', 'Yazı ve renkler', gorunusEkrani)),
     h('div', { class: 'grup-baslik', text: 'Kasa dosyası' }),
     h(
       'div',
@@ -2833,6 +2839,219 @@ function ayarlar() {
     h('div', { class: 'grup' }, dugmeSatiri('bilgi', 'Yardım ve kurulum', () => yardim(ayarlar))),
     hakkinda(),
   );
+}
+
+// ------------------------------------------------------- yazı ve renkler
+
+/** Temanın renkleri (style.css'tekilerle aynı) */
+const TEMA = {
+  acik: { zemin: '#f2f2f7', kart: '#ffffff', yazi: '#000000', soluk: '#6c6c70', cizgi: 'rgba(60, 60, 67, 0.18)', vurgu: '#1d4ed8', vurguAcik: 'rgba(29, 78, 216, 0.12)', tehlike: '#d70015', giris: '#e9e9ee' },
+  koyu: { zemin: '#000000', kart: '#1c1c1e', yazi: '#ffffff', soluk: '#98989f', cizgi: 'rgba(84, 84, 88, 0.55)', vurgu: '#5b8cff', vurguAcik: 'rgba(91, 140, 255, 0.18)', tehlike: '#ff453a', giris: '#2c2c2e' },
+};
+const koyuTema = matchMedia('(prefers-color-scheme: dark)');
+koyuTema.addEventListener('change', () => gorunusUygula());
+
+const RENK_ALANLARI = [
+  ['cubuk', 'Üst çubuk zemini'],
+  ['cubuk_yazi', 'Üst çubuk yazısı'],
+  ['zemin', 'Sayfa zemini'],
+  ['yazi', 'Sayfa yazısı'],
+  ['kart', 'Kart zemini'],
+  ['kart_yazi', 'Kart yazısı'],
+];
+
+/** Hazır renk takımları; yazı renkleri zemine göre otomatik seçilir */
+const HAZIR_RENKLER = [
+  ['Tema (varsayılan)', {}],
+  ['Gece laciverti', { zemin: '#0e1628', kart: '#18233a', cubuk: '#0e1628' }],
+  ['Siyah', { zemin: '#000000', kart: '#1c1c1e', cubuk: '#000000' }],
+  ['Açık', { zemin: '#f2f2f7', kart: '#ffffff', cubuk: '#f2f2f7' }],
+  ['Krem', { zemin: '#f4efe1', kart: '#fffaf0', cubuk: '#f4efe1' }],
+];
+
+const RENK_DEGISKENLERI = [
+  '--zemin', '--kart', '--yazi', '--soluk', '--cizgi', '--vurgu', '--vurgu-acik', '--tehlike', '--giris',
+  '--k-yazi', '--k-soluk', '--k-cizgi', '--k-vurgu', '--k-vurgu-acik', '--k-tehlike', '--k-giris',
+  '--c-zemin', '--c-yazi', '--c-soluk', '--c-vurgu',
+];
+
+const hexRgb = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+const rgbHex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+
+/** Göreli parlaklık (WCAG 2.x) */
+function parlaklik(x) {
+  const k = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = hexRgb(x);
+  return 0.2126 * k(r) + 0.7152 * k(g) + 0.0722 * k(b);
+}
+
+/** Karşıtlık oranı (1–21); normal yazı için en az 4,5 önerilir */
+function karsitlik(a, b) {
+  const [x, y] = [parlaklik(a), parlaklik(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+const koyuMu = (x) => parlaklik(x) < 0.179;
+
+/** Zemine göre okunaklı yazı rengi (masaüstündekiyle aynı kural) */
+function otomatikYazi(z) {
+  const [yumusak, saf] = koyuMu(z) ? ['#ecf0f6', '#ffffff'] : ['#161a22', '#000000'];
+  if (karsitlik(yumusak, z) >= 4.5) return yumusak;
+  return [saf, '#ffffff', '#000000'].reduce((a, b) => (karsitlik(b, z) > karsitlik(a, z) ? b : a));
+}
+
+const karistir = (a, b, t) => {
+  const [x, y] = [hexRgb(a), hexRgb(b)];
+  return rgbHex(x.map((v, i) => v + (y[i] - v) * t));
+};
+const saydam = (x, a) => `rgba(${hexRgb(x).join(', ')}, ${a})`;
+
+/** Bir bölümün renkleri. Zemin seçilmişse temel tema zemine göre (koyu ya
+ *  da açık) seçilir; vurgu ve uyarı rengi zeminde okunmuyorsa yazı rengi
+ *  kullanılır. Hiçbiri seçilmemişse üstteki bölümün (`ust`) renkleri. */
+function bolumRenkleri(zemin, yazi, ust) {
+  if (!zemin && !yazi) return ust;
+  const z = zemin || ust.zemin;
+  const temel = zemin ? (koyuMu(z) ? TEMA.koyu : TEMA.acik) : ust;
+  const y = yazi || (zemin ? otomatikYazi(z) : ust.yazi);
+  const okunur = (r) => (karsitlik(r, z) >= 3 ? r : y);
+  const vurgu = okunur(temel.vurgu);
+  return {
+    zemin: z,
+    kart: ust.kart,
+    yazi: y,
+    soluk: karistir(y, z, 0.38),
+    cizgi: zemin ? saydam(y, 0.2) : ust.cizgi,
+    vurgu,
+    vurguAcik: zemin ? saydam(vurgu, koyuMu(z) ? 0.18 : 0.12) : ust.vurguAcik,
+    tehlike: okunur(temel.tehlike),
+    giris: zemin ? karistir(z, y, 0.1) : ust.giris,
+  };
+}
+
+/** Kalınlığı, yazı boyutunu ve renkleri sayfaya uygular; bölümlerin renklerini döndürür */
+function gorunusUygula() {
+  const g = S.ayar.gorunus;
+  const st = document.documentElement.style;
+  st.setProperty('--kalinlik', String(g.kalinlik));
+  st.setProperty('--kalinlik-orta', String(Math.max(600, g.kalinlik)));
+  st.setProperty('--olcek', String(g.boyut / 17));
+  const tema = koyuTema.matches ? TEMA.koyu : TEMA.acik;
+  const sayfa = bolumRenkleri(g.zemin, g.yazi, tema);
+  const kart = bolumRenkleri(g.kart, g.kart_yazi, { ...tema, zemin: tema.kart });
+  const cubuk = bolumRenkleri(g.cubuk, g.cubuk_yazi, sayfa);
+  const r = { sayfa, kart, cubuk };
+  if (!RENK_ALANLARI.some(([k]) => g[k])) {
+    for (const d of RENK_DEGISKENLERI) st.removeProperty(d);
+    return r;
+  }
+  const ata = (on, p) => {
+    for (const [ad, d] of [['yazi', 'yazi'], ['soluk', 'soluk'], ['cizgi', 'cizgi'], ['vurgu', 'vurgu'], ['vurguAcik', 'vurgu-acik'], ['tehlike', 'tehlike'], ['giris', 'giris']]) st.setProperty(`--${on}${d}`, p[ad]);
+  };
+  ata('', sayfa);
+  st.setProperty('--zemin', sayfa.zemin);
+  st.setProperty('--kart', kart.zemin);
+  ata('k-', kart);
+  st.setProperty('--c-zemin', cubuk.zemin);
+  for (const d of ['yazi', 'soluk', 'vurgu']) st.setProperty(`--c-${d}`, cubuk[d]);
+  return r;
+}
+
+/** Ayarlar › Yazı ve renkler. Değişiklikler sayfaya hemen yansır ve kaydedilir. */
+function gorunusEkrani() {
+  const g = S.ayar.gorunus;
+  const kaydet = () => ayarKaydet().catch((e) => bildir(`Kaydedilemedi: ${e.message}`));
+  const girdiler = {};
+  const sifirlar = {};
+  const not = h('p', { class: 'grup-not' });
+  const hazirIndeks = () => HAZIR_RENKLER.findIndex(([, r]) => RENK_ALANLARI.every(([k]) => (r[k] || null) === (g[k] || null)));
+  const hazir = h('select', { class: 'secim', 'aria-label': 'Hazır renkler' });
+  const yenile = () => {
+    const r = gorunusUygula();
+    const gercek = { cubuk: r.cubuk.zemin, cubuk_yazi: r.cubuk.yazi, zemin: r.sayfa.zemin, yazi: r.sayfa.yazi, kart: r.kart.zemin, kart_yazi: r.kart.yazi };
+    for (const [k] of RENK_ALANLARI) {
+      if (document.activeElement !== girdiler[k]) girdiler[k].value = g[k] || gercek[k];
+      sifirlar[k].hidden = !g[k];
+    }
+    const i = hazirIndeks();
+    hazir.replaceChildren(...HAZIR_RENKLER.map(([ad], j) => h('option', { value: String(j), text: ad, selected: j === i })), i < 0 ? h('option', { value: '-1', text: 'Özel', selected: true }) : null);
+    const oranlar = [['Üst çubuk', r.cubuk], ['Sayfa', r.sayfa], ['Kartlar', r.kart]].map(([ad, p]) => [ad, karsitlik(p.yazi, p.zemin)]);
+    const zor = oranlar.filter(([, o]) => o < 4.5);
+    not.classList.toggle('zor-okunur', zor.length > 0);
+    not.textContent =
+      'Karşıtlık: ' + oranlar.map(([ad, o]) => `${ad} ${o.toFixed(1).replace('.', ',')}:1`).join(' · ') + '. ' +
+      (zor.length
+        ? `${zor.map(([ad]) => ad).join(', ')}: yazı zeminde zor okunur (en az 4,5:1 önerilir). Yazı rengini “Otomatik”e döndürün ya da başka bir renk seçin.`
+        : 'Yazı rengi seçilmezse zemine göre okunaklı bir renk kullanılır.');
+  };
+  hazir.addEventListener('change', () => {
+    const r = HAZIR_RENKLER[Number(hazir.value)]?.[1];
+    if (!r) return;
+    for (const [k] of RENK_ALANLARI) g[k] = r[k] || null;
+    yenile();
+    kaydet();
+  });
+  const renkSatiri = ([k, ad]) => {
+    const yaziMi = k.endsWith('yazi');
+    const girdi = h('input', { type: 'color', 'aria-label': ad });
+    girdi.addEventListener('input', () => {
+      g[k] = girdi.value;
+      yenile();
+    });
+    girdi.addEventListener('change', () => {
+      g[k] = girdi.value;
+      yenile();
+      kaydet();
+    });
+    const sifirla = h('button', {
+      type: 'button',
+      class: 'metin-dugme',
+      text: yaziMi ? 'Otomatik' : 'Tema',
+      'aria-label': `${ad}: ${yaziMi ? 'otomatik renk' : 'temanın rengi'}`,
+      onclick: () => {
+        g[k] = null;
+        yenile();
+        kaydet();
+      },
+    });
+    girdiler[k] = girdi;
+    sifirlar[k] = sifirla;
+    return h('div', { class: 'satir' }, h('div', { class: 'govde', text: ad }), h('span', { class: 'renk-sec' }, sifirla, girdi));
+  };
+  const satir = (sol, sag) => h('div', { class: 'satir' }, h('div', { class: 'govde' }, sol), sag);
+  const varsayilan = async () => {
+    if (!(await sor('Görünüm varsayılana dönsün mü?', 'Yazı kalınlığı, yazı boyutu ve bütün renkler ilk hâline döner.', { evet: 'Varsayılana dön' }))) return;
+    S.ayar.gorunus = structuredClone(VARSAYILAN.gorunus);
+    gorunusUygula();
+    await kaydet();
+    gorunusEkrani();
+  };
+  goster(
+    'gorunus',
+    cubuk({ sol: geriDugme('Ayarlar', ayarlar), orta: 'Yazı ve renkler' }),
+    h('div', { class: 'grup-baslik', text: 'Yazı' }),
+    h(
+      'div',
+      { class: 'grup' },
+      satir('Kalınlık', secim(g.kalinlik, [[400, 'Normal'], [600, 'Yarı kalın'], [700, 'Kalın']], (v) => {
+        g.kalinlik = v;
+        gorunusUygula();
+        kaydet();
+      }, 'Yazı kalınlığı')),
+      satir('Boyut', secim(g.boyut, [[15, 'Küçük'], [17, 'Normal'], [19, 'Büyük'], [21, 'Daha büyük'], [23, 'En büyük']], (v) => {
+        g.boyut = v;
+        gorunusUygula();
+        kaydet();
+      }, 'Yazı boyutu')),
+    ),
+    h('p', { class: 'grup-not', text: 'Bütün ekranlara uygulanır.' }),
+    h('div', { class: 'grup-baslik', text: 'Renkler' }),
+    h('div', { class: 'grup' }, satir('Hazır renkler', hazir), RENK_ALANLARI.map(renkSatiri)),
+    not,
+    h('div', { class: 'grup-baslik', text: ' ' }),
+    h('div', { class: 'grup' }, h('button', { type: 'button', class: 'satir vurgulu', onclick: varsayilan }, h('div', { class: 'govde', text: 'Görünümü varsayılana döndür' }))),
+  );
+  yenile();
 }
 
 function hakkinda() {
@@ -2987,6 +3206,8 @@ async function basla() {
     S.ayar = { ...structuredClone(VARSAYILAN), ...(ayar || {}) };
     S.ayar.uretec = { ...VARSAYILAN.uretec, ...(ayar?.uretec || {}) };
     S.ayar.kelime = { ...VARSAYILAN.kelime, ...(ayar?.kelime || {}) };
+    S.ayar.gorunus = { ...VARSAYILAN.gorunus, ...(ayar?.gorunus || {}) };
+    gorunusUygula();
   } catch (e) {
     ana.replaceChildren(h('p', { class: 'uyari', text: `Bu tarayıcıda yerel depo kullanılamıyor (özel sekme olabilir): ${e.message}` }));
     return;

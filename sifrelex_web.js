@@ -430,6 +430,17 @@ export class Kasa {
         return Kasa.__wrap(ret[0]);
     }
     /**
+     * Kaydı kalıcı olarak siler
+     * @param {string} id
+     * @returns {boolean}
+     */
+    remove(id) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.kasa_remove(this.__wbg_ptr, ptr0, len0);
+        return ret !== 0;
+    }
+    /**
      * @param {string} entry_id
      * @param {string} id
      * @returns {boolean}
@@ -447,17 +458,6 @@ export class Kasa {
             throw e;
         }
         const ret = wasm.kasa_remove_attachment(this.__wbg_ptr, ptr0, len0, ptr1, len1);
-        return ret !== 0;
-    }
-    /**
-     * Kaydı kalıcı olarak siler
-     * @param {string} id
-     * @returns {boolean}
-     */
-    remove(id) {
-        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.kasa_remove(this.__wbg_ptr, ptr0, len0);
         return ret !== 0;
     }
     /**
