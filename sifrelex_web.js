@@ -368,6 +368,33 @@ export class Kasa {
         }
     }
     /**
+     * Eşitleme sunucusundan gelen kopyayı bu kasayla birleştirir. JSON:
+     * `merge` ile aynı alanlar, ayrıca `theirs` (gelen kopyanın özeti) ve
+     * `changed` (bu kasa değişti mi; değiştiyse çağıran kaydeder).
+     * @param {Uint8Array | number[]} bytes
+     * @returns {string}
+     */
+    merge_remote(bytes) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.kasa_merge_remote(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * Ana parolayla açar. PIN (4 rakam) ve USB anahtar dosyasının metni
      * yalnız kasa istiyorsa verilir.
      * @param {Uint8Array | number[]} bytes
@@ -622,6 +649,40 @@ export class Kasa {
         let deferred1_1;
         try {
             const ret = wasm.kasa_styles(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Kasa içeriğinin sıradan bağımsız özeti (onaltılık). İki kopyanın içeriği
+     * aynıysa özetleri de aynıdır.
+     * @returns {string}
+     */
+    sync_digest() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.kasa_sync_digest(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Eşitleme sunucusundaki adres ve erişim anahtarı: JSON { id, token }.
+     * Kasa anahtarından türetilir; aynı kasanın her kopyasında aynıdır.
+     * @returns {string}
+     */
+    sync_keys() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.kasa_sync_keys(this.__wbg_ptr);
             deferred1_0 = ret[0];
             deferred1_1 = ret[1];
             return getStringFromWasm0(ret[0], ret[1]);
@@ -987,6 +1048,33 @@ export function strength(pw) {
         return getStringFromWasm0(ret[0], ret[1]);
     } finally {
         wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Eşitleme sunucusu adresini denetleyip düzgün biçime getirir (sondaki /
+ * atılır). Boş metin boş döner; geçersizse hata.
+ * @param {string} s
+ * @returns {string}
+ */
+export function sync_url(s) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(s, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.sync_url(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
 }
 

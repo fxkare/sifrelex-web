@@ -333,7 +333,7 @@ dialog#soru p { font-size: calc(15px * var(--olcek)); margin: 0 0 16px; color: v
 
 .uyari { padding: 24px; text-align: center; }
 .mesgul { pointer-events: none; }
-.guncelleme-yeri:empty { display: none; }
+.guncelleme-yeri:empty, .esitleme-yeri:empty { display: none; }
 .form .serit { margin: 0; }
 
 /* Kayıt türleri */
