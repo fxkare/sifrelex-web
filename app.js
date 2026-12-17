@@ -115,6 +115,82 @@ function ikon(ad, dolu) {
   return s;
 }
 
+/* Açılış ekranlarının arka planı: İslam geometrik sanatının sekiz kollu
+ * yıldız örgüsü, çizgi (şerit) olarak. Sekizgen ve karelerden oluşan 4.8.8
+ * döşemesine Hankin'in "birbirine değen çokgenler" yöntemi uygulanır: her
+ * kenarın ortasından iç tarafa, kenarla 67,5° açı yapan iki ışın çıkar ve
+ * komşu kenarın ışınıyla buluşur. Sekizgenlerde sekiz, karelerde dört kollu
+ * yıldızlar doğar; çizgiler kenar ortalarından komşu çokgene kırılmadan
+ * geçer. Desenin simetri grubu p4m'dir (duvar kâğıdı gruplarından *442):
+ * dörtlü dönme, dört yönde yansıma ve kaydırma. Elhamra'da ve Selçuklu
+ * yapılarında bu ailenin pek çok örneği vardır. */
+const DESENLI_EKRANLAR = new Set(['karsilama', 'yeni', 'kilit', 'pin']);
+const DESEN_ARALIK = 132; // iki sekizgen merkezi arası (CSS pikseli)
+const DESEN_ACI = (67.5 * Math.PI) / 180;
+let desen = null;
+
+/** Merkezi (cx, cy), kenar ortasına uzaklığı a olan düzgün n-genin yıldızı.
+ *  a0: ilk kenar ortasının açısı. Kapalı yol: kenar ortası, iç köşe, ... */
+function desenYildizi(cx, cy, n, a, a0) {
+  const tp = Math.tan(Math.PI / n);
+  const t = (a * tp) / (Math.cos(DESEN_ACI) + tp * Math.sin(DESEN_ACI));
+  const r = Math.hypot(a - t * Math.sin(DESEN_ACI), t * Math.cos(DESEN_ACI));
+  const y = (x) => x.toFixed(1);
+  let d = '';
+  for (let k = 0; k < n; k++) {
+    const am = a0 + (k * 2 * Math.PI) / n;
+    const ai = am + Math.PI / n;
+    d += `${k ? 'L' : 'M'}${y(cx + a * Math.cos(am))} ${y(cy + a * Math.sin(am))}L${y(cx + r * Math.cos(ai))} ${y(cy + r * Math.sin(ai))}`;
+  }
+  return d + 'Z';
+}
+
+/** Deseni pencere boyutunda (yeniden) çizer. Bir sekiz kollu yıldız
+ *  ekranın ortasına, varsa uygulama simgesinin tam arkasına gelir. */
+function desenCiz() {
+  const NS = 'http://www.w3.org/2000/svg';
+  if (!desen) {
+    desen = document.createElementNS(NS, 'svg');
+    desen.id = 'desen';
+    desen.setAttribute('aria-hidden', 'true');
+    document.body.prepend(desen);
+  }
+  const g = innerWidth;
+  const y = Math.max(innerHeight, screen.height || 0);
+  const L = DESEN_ARALIK;
+  const a8 = L / 2;
+  const a4 = L / (1 + Math.SQRT2) / 2;
+  const logo = ana.querySelector('.kilit .logo')?.getBoundingClientRect();
+  const cx = g / 2;
+  const cy = logo?.height ? logo.top + logo.height / 2 : L * 0.9;
+  let d = '';
+  for (let j = Math.floor(-cy / L) - 1; j * L + cy < y + L; j++) {
+    for (let i = Math.floor(-cx / L) - 1; i * L + cx < g + L; i++) {
+      const x0 = cx + i * L;
+      const y0 = cy + j * L;
+      d += desenYildizi(x0, y0, 8, a8, 0);
+      d += desenYildizi(x0 + L / 2, y0 + L / 2, 4, a4, Math.PI / 4);
+    }
+  }
+  const yol = (sinif) => {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('class', sinif);
+    p.setAttribute('d', d);
+    return p;
+  };
+  desen.replaceChildren(yol('desen-dis'), yol('desen-ic'));
+}
+
+let desenBekliyor = false;
+addEventListener('resize', () => {
+  if (!desen || desenBekliyor) return;
+  desenBekliyor = true;
+  requestAnimationFrame(() => {
+    desenBekliyor = false;
+    desenCiz();
+  });
+});
+
 function goster(ad, ...dugumler) {
   clearInterval(S.sayac);
   S.sayac = null;
@@ -123,6 +199,9 @@ function goster(ad, ...dugumler) {
   S.gorunum = ad;
   ana.replaceChildren(...dugumler.flat().filter(Boolean));
   scrollTo(0, 0);
+  const desenli = DESENLI_EKRANLAR.has(ad);
+  if (desenli) desenCiz();
+  document.body.classList.toggle('desenli', desenli);
 }
 
 function cubuk({ sol, orta, sag } = {}) {
