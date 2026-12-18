@@ -674,21 +674,36 @@ export class Kasa {
         }
     }
     /**
-     * Eşitleme sunucusundaki adres ve erişim anahtarı: JSON { id, token }.
-     * Kasa anahtarından türetilir; aynı kasanın her kopyasında aynıdır.
+     * Eşitleme sunucusundaki adres ve erişim anahtarı. `server`:
+     * `sync_url`dan geçmiş sunucu adresi. JSON: { id, token } ve kasa
+     * sunucuda yoksa taşınacağı eski kimlik { onceki_id, onceki_token,
+     * kanit } (X-Tasi başlığı). Kasa anahtarından ve adresten türetilir;
+     * aynı kasanın her kopyasında aynıdır.
+     * @param {string} server
      * @returns {string}
      */
-    sync_keys() {
-        let deferred1_0;
-        let deferred1_1;
+    sync_keys(server) {
+        let deferred2_0;
+        let deferred2_1;
         try {
-            const ret = wasm.kasa_sync_keys(this.__wbg_ptr);
-            deferred1_0 = ret[0];
-            deferred1_1 = ret[1];
+            const ptr0 = passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.kasa_sync_keys(this.__wbg_ptr, ptr0, len0);
+            deferred2_0 = ret[0];
+            deferred2_1 = ret[1];
             return getStringFromWasm0(ret[0], ret[1]);
         } finally {
-            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
         }
+    }
+    /**
+     * Kasa sunucuda yeni kimlikte var; taşıma bilgisi silinir. `true`
+     * dönerse kasa değişti, çağıran kaydeder.
+     * @returns {boolean}
+     */
+    sync_moved() {
+        const ret = wasm.kasa_sync_moved(this.__wbg_ptr);
+        return ret !== 0;
     }
     /**
      * @returns {Uint8Array}
@@ -863,6 +878,19 @@ export function is_local_address(uri) {
     const ptr0 = passStringToWasm0(uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.is_local_address(ptr0, len0);
+    return ret !== 0;
+}
+
+/**
+ * Eşitlemede sunucudaki kopya açılamadı mı (bozuk ya da başka kasanın)?
+ * Öyleyse kullanıcıya sunucudakini buradakiyle değiştirme önerilir.
+ * @param {string} message
+ * @returns {boolean}
+ */
+export function is_unreadable_remote(message) {
+    const ptr0 = passStringToWasm0(message, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.is_unreadable_remote(ptr0, len0);
     return ret !== 0;
 }
 

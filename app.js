@@ -411,8 +411,10 @@ const ayarKaydet = () => yaz({ ayarlar: S.ayar });
 // sunucu üzerinden kendiliğinden eşitlenir (masaüstündeki `sync::run` ile
 // aynı yol): sunucudaki kopya indirilip bu kasayla birleştirilir; sunucuda
 // olmayan değişiklik varsa birleşik kasa yüklenir. Sunucu yalnız şifreli
-// dosyayı görür. Sunucudaki adres ve erişim anahtarı kasa anahtarından
-// türetilir; aynı kasanın her kopyasında aynıdır.
+// dosyayı görür. Sunucudaki adres ve erişim anahtarı kasa anahtarından ve
+// sunucu adresinden türetilir; aynı kasanın her kopyasında aynıdır. Kasa
+// anahtarı yenilenince (bilgisayarda ana parola değişince) kasa sunucuda yeni
+// kimliğe taşınır, eski kimlik kapanır (410).
 
 const ES = {
   /** 'kapali' | 'bekliyor' | 'calisiyor' | 'tamam' | 'hata' */
@@ -431,6 +433,10 @@ const ES = {
   zaman: null,
   hatalar: 0,
   sonTur: 0,
+  /** Son hata, sunucudaki kopyanın açılamamasından */
+  okunamadi: false,
+  /** Kullanıcı sunucudaki kopyayı buradakiyle değiştirmeyi onayladı */
+  degistir: false,
 };
 const ESITLEME_DENEME = 5;
 const ESITLEME_SINIR = 40 * 1024 * 1024;
@@ -439,6 +445,31 @@ const ESITLEME_ARALIK = 60000;
 const ESITLEME_EN_SEYREK = 300000;
 
 const esitlemeAcik = () => !!S.ayar.esitleme_adres;
+
+/** Sayfanın güvenlik kuralının (CSP connect-src) izin verdiği sunucular.
+ *  Erişim anahtarı yalnız bunlara gidebilir; adres kutusu da buna göre
+ *  denetlenir. Başka bir sunucu için sifrelex-web yeniden derlenmelidir. */
+function izinliSunucular() {
+  const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '';
+  const m = /(?:^|;)\s*connect-src([^;]*)/.exec(csp);
+  return m ? m[1].trim().split(/\s+/).filter((k) => /^https?:\/\//.test(k)) : [];
+}
+
+/** Adresin kökeni izinli sunuculardan biri mi (`https://*.ornek` de olur)? */
+function izinliAdres(adres) {
+  let u;
+  try {
+    u = new URL(adres);
+  } catch {
+    return false;
+  }
+  return izinliSunucular().some((k) => {
+    const [sema, ev] = k.split('://');
+    if (u.protocol !== `${sema}:`) return false;
+    const ad = ev.replace(/\/+$/, '');
+    return ad.startsWith('*.') ? u.host.endsWith(ad.slice(1)) : u.host === ad;
+  });
+}
 
 /** `ms` sonra eşitler (planlanmış olanı erteler) */
 function esitlemeyiPlanla(ms = 0) {
@@ -457,11 +488,13 @@ async function esitle() {
   if (ES.kasa !== kasa || ES.adres !== S.ayar.esitleme_adres) Object.assign(ES, { kasa, adres: S.ayar.esitleme_adres, bilinen: null, esit: null, hatalar: 0 });
   ES.calisiyor = true;
   ES.yeniden = false;
+  const degistir = ES.degistir;
+  ES.degistir = false;
   esitlemeDurumu('calisiyor');
   let sonuc = null;
   let hata = null;
   try {
-    sonuc = await esitlemeTuru(kasa);
+    sonuc = await esitlemeTuru(kasa, degistir);
   } catch (e) {
     hata = e;
   }
@@ -471,30 +504,53 @@ async function esitle() {
   if (S.kasa !== kasa) return;
   if (hata) {
     ES.hatalar++;
+    ES.okunamadi = sx.is_unreadable_remote(hata.message);
     esitlemeDurumu('hata', hata.message);
   } else {
     ES.hatalar = 0;
+    ES.okunamadi = false;
     ES.sonTamam = Date.now();
     ES.surum = sonuc.surum;
+    // Kasa sunucuda yeni kimlikte var: taşıma bilgisi artık gerekmez
+    if (kasa.sync_moved()) await kalici({ esitlemeden: true });
+    if (sonuc.acildi && S.ayar.esitleme_davet) {
+      S.ayar.esitleme_davet = '';
+      await ayarKaydet();
+      bildir('Kasa sunucuda açıldı; davet kodu artık gerekmediği için ayarlardan silindi.');
+      if (S.gorunum === 'ayarlar') ayarlar();
+    }
     // Bu telefondaki kasa sunucudakiyle aynı: aktarılmamış değişiklik yok
     if (S.durum.kirli && kasa.sync_digest() === ES.esit) {
       S.durum = { ...S.durum, kirli: false };
       await yaz({ durum: S.durum });
     }
     esitlemeDurumu('tamam');
-    if (sonuc.ozetler.length) bildir(`Eşitlendi: ${sonuc.ozetler.join(' ')}`);
+    if (degistir) bildir('Sunucudaki kopya bu telefondakiyle değiştirildi.');
+    else if (sonuc.ozetler.length) bildir(`Eşitlendi: ${sonuc.ozetler.join(' ')}`);
   }
   if (ES.yeniden) esitlemeyiPlanla(0);
 }
 
-/** Bir eşitleme turu; masaüstündeki `sync::run` ile aynı adımlar */
-async function esitlemeTuru(kasa) {
-  const { id, token } = JSON.parse(kasa.sync_keys());
-  const adres = `${ES.adres}/v/${id}`;
-  const yetki = `Bearer ${token}`;
+/** Bir eşitleme turu; masaüstündeki `sync::run` ile aynı adımlar. `degistir`
+ *  verilirse sunucudaki kopya birleştirilmeden buradakiyle değiştirilir
+ *  (yalnız sunucudaki kopya açılamadığında, kullanıcı onaylayınca). */
+async function esitlemeTuru(kasa, degistir = false) {
+  const k = JSON.parse(kasa.sync_keys(ES.adres));
+  const adres = `${ES.adres}/v/${k.id}`;
+  const yetki = `Bearer ${k.token}`;
   const ozetler = [];
   const kilitliyse = () => {
     if (S.kasa !== kasa) throw new Error('Kasa kilitlendi.');
+  };
+  const birlestir = async (b) => {
+    const m = JSON.parse(kasa.merge_remote(b));
+    if (m.changed) {
+      await kalici({ esitlemeden: true });
+      kilitliyse();
+      esitlemedenSonraCiz();
+    }
+    if (!m.empty) ozetler.push(m.summary);
+    return m;
   };
   for (let i = 0; i < ESITLEME_DENEME; i++) {
     const basliklar = { Authorization: yetki };
@@ -505,23 +561,32 @@ async function esitlemeTuru(kasa) {
       if (ES.esit === kasa.sync_digest()) return { surum: ES.bilinen, ozetler };
     } else if (r.status === 404) {
       ES.bilinen = ES.esit = null;
+      // Kasa taşınacağı eski kimlikte varsa oradaki son değişiklikler alınır
+      const o = await sunucuIstegi(`${ES.adres}/v/${k.onceki_id}`, { headers: { Authorization: `Bearer ${k.onceki_token}` } });
+      kilitliyse();
+      if (o.status === 200 && !degistir) {
+        const b = await sinirliOku(o);
+        kilitliyse();
+        await birlestir(b);
+      }
+    } else if (r.status === 410) {
+      throw new Error(ESITLEME_KAPALI);
     } else if (r.status === 200) {
       const surum = etagSurumu(r);
       if (surum == null || !(r.headers.get('Content-Type') || '').startsWith('application/octet-stream')) {
         throw new Error('Bu adres bir sifrelex eşitleme sunucusu değil; Ayarlar’daki sunucu adresini denetleyin.');
       }
-      const b = new Uint8Array(await r.arrayBuffer());
-      kilitliyse();
-      const m = JSON.parse(kasa.merge_remote(b));
-      if (m.changed) {
-        await kalici({ esitlemeden: true });
+      if (degistir) {
+        ES.bilinen = surum;
+        ES.esit = null;
+      } else {
+        const b = await sinirliOku(r);
         kilitliyse();
-        esitlemedenSonraCiz();
+        const m = await birlestir(b);
+        ES.bilinen = surum;
+        ES.esit = m.theirs;
+        if (kasa.sync_digest() === m.theirs) return { surum, ozetler };
       }
-      if (!m.empty) ozetler.push(m.summary);
-      ES.bilinen = surum;
-      ES.esit = m.theirs;
-      if (kasa.sync_digest() === m.theirs) return { surum, ozetler };
     } else {
       throw await sunucuHatasi(r);
     }
@@ -529,27 +594,64 @@ async function esitlemeTuru(kasa) {
     const ozet = kasa.sync_digest();
     if (b.length > ESITLEME_SINIR) throw new Error('Kasa dosyası eşitleme sunucusu için fazla büyük (en çok 40 MB).');
     const yb = { Authorization: yetki, 'Content-Type': 'application/octet-stream' };
+    let y;
     if (ES.bilinen != null) {
-      yb['If-Match'] = `"${ES.bilinen}"`;
+      y = await sunucuIstegi(adres, { method: 'PUT', headers: { ...yb, 'If-Match': `"${ES.bilinen}"` }, body: b });
     } else {
-      const davet = (S.ayar.esitleme_davet || '').trim();
-      if (!davet) throw new Error('Kasa sunucuda henüz yok. İlk eşitleme için Ayarlar › Eşitleme’ye sunucunun davet kodunu yazın.');
-      yb['If-None-Match'] = '*';
-      yb['X-Davet'] = davet;
+      // Kasa sunucuda yok: önce eski kimlikten taşımayı dene, olmazsa davet
+      y = await sunucuIstegi(adres, { method: 'PUT', headers: { ...yb, 'If-None-Match': '*', 'X-Tasi': k.kanit }, body: b });
+      kilitliyse();
+      if (y.status === 404 || y.status === 410) {
+        const davet = (S.ayar.esitleme_davet || '').trim();
+        if (!davet) throw new Error('Kasa sunucuda henüz yok. İlk eşitleme için Ayarlar › Eşitleme’ye sunucunun davet kodunu yazın.');
+        y = await sunucuIstegi(adres, { method: 'PUT', headers: { ...yb, 'If-None-Match': '*', 'X-Davet': davet }, body: b });
+      }
     }
-    const y = await sunucuIstegi(adres, { method: 'PUT', headers: yb, body: b });
     kilitliyse();
-    if (y.status === 200 || y.status === 201) {
+    const acildi = y.status === 201;
+    if (y.status === 200 || acildi) {
       const surum = etagSurumu(y);
       if (surum == null) throw new Error('Sunucu yeni sürümü bildirmedi.');
       ES.bilinen = surum;
       ES.esit = ozet;
-      return { surum, ozetler };
+      return { surum, ozetler, acildi };
     }
     // 412: başka bir cihaz araya girdi; indirip yeniden birleştir
     if (y.status !== 412) throw await sunucuHatasi(y);
   }
   throw new Error('Kasa başka bir cihazda sürekli değişiyor; eşitleme biraz sonra yeniden denenecek.');
+}
+
+const ESITLEME_KAPALI = 'Bu kasanın sunucudaki kopyası kapatıldı: kasa anahtarı başka bir cihazda yenilendi (ana parola değişti). Kasayı o cihazdan bu telefona yeniden aktarın.';
+
+/** Yanıt gövdesini en çok ESITLEME_SINIR bayta kadar okur */
+async function sinirliOku(r) {
+  const fazla = () => new Error('Sunucudaki kasa dosyası fazla büyük (en çok 40 MB).');
+  if (Number(r.headers.get('Content-Length') || 0) > ESITLEME_SINIR) {
+    r.body?.cancel();
+    throw fazla();
+  }
+  if (!r.body) return new Uint8Array(await r.arrayBuffer());
+  const okuyucu = r.body.getReader();
+  const parcalar = [];
+  let toplam = 0;
+  for (;;) {
+    const { done, value } = await okuyucu.read();
+    if (done) break;
+    toplam += value.byteLength;
+    if (toplam > ESITLEME_SINIR) {
+      okuyucu.cancel();
+      throw fazla();
+    }
+    parcalar.push(value);
+  }
+  const b = new Uint8Array(toplam);
+  let i = 0;
+  for (const p of parcalar) {
+    b.set(p, i);
+    i += p.byteLength;
+  }
+  return b;
 }
 
 async function sunucuIstegi(adres, secenek) {
@@ -575,6 +677,7 @@ async function sunucuHatasi(r) {
     /* JSON değil */
   }
   if (r.status === 401) return new Error('Sunucu bu kasanın erişim anahtarını kabul etmedi.');
+  if (r.status === 410) return new Error(ESITLEME_KAPALI);
   if (soz) return new Error(`Sunucu: ${soz}`);
   if (r.status === 413) return new Error('Kasa dosyası sunucu için fazla büyük.');
   if (r.status === 429) return new Error('Sunucuya çok sık istek gönderildi; biraz sonra yeniden denenecek.');
@@ -624,7 +727,14 @@ function esitlemeDurumu(hal, hata = '') {
     ES.hata = hata;
   }
   for (const e of document.querySelectorAll('.esitleme-durum')) e.textContent = esitlemeYazisi();
-  for (const yer of document.querySelectorAll('.esitleme-yeri')) yer.replaceChildren(...seritIcerigi());
+  // Şerit yalnız içeriği değişince yeniden çizilir: düğmesine dokunulurken
+  // öğe değişirse dokunuş boşa gider
+  const anahtar = JSON.stringify([esitlemeAcik(), ES.hal, ES.hata, ES.okunamadi, !!S.durum.kirli]);
+  for (const yer of document.querySelectorAll('.esitleme-yeri')) {
+    if (yer.dataset.anahtar === anahtar) continue;
+    yer.dataset.anahtar = anahtar;
+    yer.replaceChildren(...seritIcerigi());
+  }
 }
 
 // Görünürken dakikada bir (hata sürerken seyrekleşerek) eşitler; "az önce"
@@ -1395,7 +1505,10 @@ function kirliSerit() {
 function seritIcerigi() {
   if (esitlemeAcik()) {
     if (ES.hal !== 'hata') return [];
-    return [h('div', { class: 'serit' }, ikon('bulut'), h('div', { class: 'govde', text: `Eşitlenemedi: ${ES.hata}` }), h('button', { type: 'button', text: 'Yeniden dene', onclick: esitle }))];
+    const dugme = ES.okunamadi
+      ? h('button', { type: 'button', text: 'Sunucudakini değiştir', onclick: sunucudakiniDegistir })
+      : h('button', { type: 'button', text: 'Yeniden dene', onclick: esitle });
+    return [h('div', { class: 'serit' }, ikon('bulut'), h('div', { class: 'govde', text: `Eşitlenemedi: ${ES.hata}` }), dugme)];
   }
   if (!S.durum.kirli) return [];
   return [
@@ -1407,6 +1520,18 @@ function seritIcerigi() {
       h('button', { type: 'button', text: 'Dışa aktar', onclick: disaAktar }),
     ),
   ];
+}
+
+/** Sunucudaki açılamayan kopyayı (onay alıp) bu telefondakiyle değiştirir */
+async function sunucudakiniDegistir() {
+  const evet = await sor(
+    'Sunucudaki kopya değiştirilsin mi?',
+    'Sunucudaki kopya açılamıyor: bozulmuş ya da bu kasaya ait değil. Yerine bu telefondaki kasa yüklenecek; sunucudaki kopyada olup burada olmayan bir değişiklik varsa kaybolur (sunucu eski sürümleri bir süre saklar). Bilgisayardaki sifrelex sunucudakini açabiliyorsa önce orada eşitlemeyi deneyin.',
+    { evet: 'Değiştir', tehlike: true },
+  );
+  if (!evet) return;
+  ES.degistir = true;
+  esitle();
 }
 
 const TURLER = {
@@ -3135,9 +3260,10 @@ function ayarlar() {
     scrollTo(0, y);
   };
   const adresDegistir = async () => {
+    const izinli = izinliSunucular();
     const yeni = await sor('Eşitleme sunucusu', 'Kurduğunuz eşitleme sunucusunun adresi; bilgisayardaki sifrelex’te Ayarlar › Eşitleme’ye yazılanla aynı. Boş bırakılırsa eşitleme kapanır.', {
       evet: 'Kaydet',
-      girdi: { deger: S.ayar.esitleme_adres, yer: 'https://sifrelex-esitleme.….workers.dev', kip: 'url', etiket: 'Sunucu adresi' },
+      girdi: { deger: S.ayar.esitleme_adres, yer: izinli[0] || 'https://…', kip: 'url', etiket: 'Sunucu adresi' },
     });
     if (yeni === false) return;
     let adres;
@@ -3147,6 +3273,10 @@ function ayarlar() {
       bilgiVer('Adres kullanılamıyor', e.message);
       return;
     }
+    if (adres && !izinliAdres(adres)) {
+      bilgiVer('Adres kullanılamıyor', `Bu sürüm güvenlik için yalnız şu sunucuya bağlanır: ${izinli.join(', ') || 'yok'}. Başka bir sunucu kurduysanız sifrelex-web’i o adresle yeniden derleyin.`);
+      return;
+    }
     S.ayar.esitleme_adres = adres;
     await ayarKaydet();
     if (!adres) esitlemeDurumu('kapali');
@@ -3154,7 +3284,7 @@ function ayarlar() {
     esitlemeyiPlanla(0);
   };
   const davetDegistir = async () => {
-    const yeni = await sor('Davet kodu', 'Sunucuyu kurarken belirlediğiniz davet kodu. Yalnız kasa sunucuya ilk kez yüklenirken gerekir; kasa sunucuda zaten varsa boş bırakabilirsiniz.', {
+    const yeni = await sor('Davet kodu', 'Sunucuyu kurarken belirlediğiniz davet kodu. Yalnız kasa sunucuda ilk kez açılırken gerekir; açılınca buradan kendiliğinden silinir. Kasa sunucuda zaten varsa boş bırakın.', {
       evet: 'Kaydet',
       girdi: { deger: S.ayar.esitleme_davet, yer: 'davet kodu', kip: 'text', etiket: 'Davet kodu' },
     });
@@ -3217,7 +3347,7 @@ function ayarlar() {
       dugmeSatiri('yenile', 'Şimdi eşitle', simdiEsitle),
     ),
     h('p', { class: 'grup-not esitleme-durum', text: esitlemeYazisi() }),
-    h('p', { class: 'grup-not', text: 'Kasa, kurduğunuz eşitleme sunucusu üzerinden bilgisayardaki sifrelex’le kendiliğinden eşitlenir: kilit açılınca, her değişiklikten sonra ve uygulama açıkken dakikada bir. Sunucu kasayı açamaz; yalnız şifreli dosyayı saklar.' }),
+    h('p', { class: 'grup-not', text: 'Kasa, kurduğunuz eşitleme sunucusu üzerinden bilgisayardaki sifrelex’le kendiliğinden eşitlenir: kilit açılınca, her değişiklikten sonra ve uygulama açıkken dakikada bir. Sunucu kasayı açamaz; yalnız şifreli dosyayı saklar. Bilgisayarda ana parola kasa anahtarıyla birlikte değiştirilirse bu telefondaki kopya artık eşitlenmez: yeni kasa.sfx’i “Başka kasa dosyası aç” ile açın.' }),
     h('div', { class: 'grup-baslik', text: 'Kasa dosyası' }),
     h(
       'div',
@@ -3660,7 +3790,8 @@ function yardim(donus) {
         h('span', {}, 'Bilgisayardan telefona: ', k('kasa.sfx'), ' dosyasını iCloud Drive ya da OneDrive klasörüne kopyalayın. Telefonda kasayı açıp Ayarlar › Bilgisayardaki kopyayla birleştir’e dokunun ve dosyayı seçin.'),
         'Telefondan bilgisayara: Ayarlar › Dışa aktar ile dosyayı iCloud Drive’a kaydedin. Bilgisayardaki sifrelex’te ≡ menüsünden “Başka bir kopyayla birleştir…”i seçip bu dosyayı açın.',
       ),
-      p('Kendiliğinden eşitleme: bir eşitleme sunucusu kurduysanız adresini bilgisayarda ve telefonda Ayarlar › Eşitleme’ye yazın. Kasa bundan sonra iki tarafta da kendiliğinden eşitlenir; dosya taşımaya gerek kalmaz. Kasayı sunucuya ilk kez yükleyen cihazda sunucunun davet kodu da istenir.'),
+      p('Kendiliğinden eşitleme: bir eşitleme sunucusu kurduysanız adresini bilgisayarda ve telefonda Ayarlar › Eşitleme’ye yazın. Kasa bundan sonra iki tarafta da kendiliğinden eşitlenir; dosya taşımaya gerek kalmaz. Kasayı sunucuya ilk kez yükleyen cihazda sunucunun davet kodu da istenir; kasa sunucuda açılınca davet kodu ayarlardan silinir.'),
+      p('Bilgisayarda ana parola kasa anahtarıyla birlikte değiştirilirse kasa sunucuda yeni anahtara taşınır; bu telefondaki eski kopya eşitlenmez. Yeni kasa.sfx’i telefona aktarıp Ayarlar › Başka kasa dosyası aç ile açın. Sunucudaki kopya bozulursa eşitleme şeridindeki “Sunucudakini değiştir” onu bu telefondaki kasayla değiştirir.'),
       p('Her kayıtta en son yapılan değişiklik geçerli olur. Aynı kayıt iki tarafta da değiştiyse eski sürümdeki farklı parola kaydın parola geçmişine eklenir. Kalıcı olarak silinen kayıt öbür taraftan geri gelmez. Yalnız aynı kasanın kopyaları birleşir: dosya bu kasanın anahtarıyla açılır, ayrıca parola sorulmaz. Telefonda aktarılmamış değişiklik varsa listenin üstünde uyarı çıkar.'),
 
       b('Kayıt türleri, klasörler ve çöp kutusu'),
