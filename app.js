@@ -1117,8 +1117,12 @@ function acildi(kasa) {
   esitlemeyiPlanla(0);
 }
 
+/** Başlık sırası: Türkçe alfabe, büyük-küçük harf ve aksan farkı gözetmeden.
+ *  Karşılaştırıcı bir kez kurulur; `localeCompare` her karşılaştırmada yenisini kurardı. */
+const BASLIK_SIRASI = new Intl.Collator('tr', { sensitivity: 'base' });
+
 function listeyiYenile() {
-  S.liste = JSON.parse(S.kasa.list()).sort((a, b) => a.title.localeCompare(b.title, 'tr', { sensitivity: 'base' }));
+  S.liste = JSON.parse(S.kasa.list()).sort((a, b) => BASLIK_SIRASI.compare(a.title, b.title));
   for (const r of S.liste) r.klasorAnahtari = r.folder.trim() ? sx.fold(r.folder.trim()) : '';
   S.klasorler = JSON.parse(S.kasa.folders());
   S.stiller = JSON.parse(S.kasa.styles());
